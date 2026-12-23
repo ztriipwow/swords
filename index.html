@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sword Simulator</title>
+<meta name="claude:search" content="A 3D sword simulator game set in a forest. Hunt sheep and cows to find better swords across rarities from common to secret. Third-person blocky style, playable with keyboard, mouse or touch.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fd0e8;font-family:Verdana,sans-serif;color:#fff;user-select:none;touch-action:none}
+#wrap{position:relative;height:100%;overflow:hidden}
+canvas{display:block}
+.panel{position:absolute;background:#2b2118;border:3px solid #8a6a43;border-radius:6px;padding:8px 10px;font-size:13px}
+#hud{top:8px;left:8px}
+#bagBtn{position:absolute;top:8px;right:8px;cursor:pointer;color:#fff;font:bold 14px Verdana}
+.menu{top:100px;left:50%;transform:translateX(-50%);width:min(460px,calc(100% - 40px));max-height:65%;overflow:auto;display:none;touch-action:pan-y;z-index:2}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px}
+.card{position:relative;background:#3b2e21;color:#fff;border:2px solid;border-radius:6px;padding:6px;text-align:center;font:12px Verdana}
+button.card{cursor:pointer}
+.card img{width:72px;height:72px;display:block;margin:0 auto 4px}
+.card.no{filter:grayscale(1);opacity:.4}
+.check{position:absolute;top:4px;right:6px;color:#5f5;font:bold 20px Verdana;text-shadow:0 1px 2px #000}
+#idxBtn{position:absolute;top:52px;right:8px;cursor:pointer;color:#fff;font:bold 14px Verdana}
+#msg{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-weight:bold;text-shadow:0 2px 3px #000;pointer-events:none;padding:0 90px}
+#hit{position:absolute;right:16px;bottom:60px;width:74px;height:74px;border-radius:50%;background:#8a6a43dd;border:3px solid #e8d3a8;color:#fff;font:bold 15px Verdana;display:none}
+@media (pointer:coarse){#hit{display:block}}
+.pop{position:absolute;font-weight:bold;font-size:18px;text-shadow:0 2px 2px #000;pointer-events:none}
+.rainbow{background:linear-gradient(90deg,#f44,#fa0,#ee0,#3c3,#39f,#a4f);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:bold}
+</style></head><body>
+<div id="wrap">
+<div id="hud" class="panel"></div>
+<button id="idxBtn" class="panel">Index (F)</button>
+<button id="bagBtn" class="panel">Inventory (E)</button>
+<div id="bag" class="panel menu"></div>
+<div id="idx" class="panel menu"></div>
+<div id="msg">WASD to move, drag to look, click or Space to swing. E: inventory, F: index.</div>
+<button id="hit">Swing</button>
+<button id="gateBtn" class="panel" style="display:none;bottom:150px;left:50%;transform:translateX(-50%);color:#ffd84a;cursor:pointer;white-space:nowrap">Unlock gate: 350 coins (G)</button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const R={common:'#a8a8a8',uncommon:'#4ccf4c',rare:'#3f8cff',epic:'#a855f7',legendary:'#ffc93c',exotic:'#fa8072',mythic:'#ff2f9c',secret:'rainbow'};
+// name, damage, rarity, drop chance % from sheep, from cows, shape, blade color
+const S=[
+['Stick',1,'common',40,20,'stick','#8b5a2b'],
+['Wooden Club',10,'common',35,30,'club','#8b5a2b'],
+['Wooden Sword',18,'uncommon',15,20,'sword','#c49a6c'],
+['Stone Sword',28,'uncommon',5,15,'sword','#9a9a9a'],
+['Stone Axe',40,'rare',3,10,'axe','#9a9a9a'],
+['Stone Spear',50,'rare',2,5,'spear','#9a9a9a'],
+// winter realm: same chances, goats like sheep and yetis like cows
+['Iron Sword',65,'common',40,20,'sword','#dfe6ee'],
+['Iron Axe',90,'uncommon',35,30,'axe','#dfe6ee'],
+['Iron Spear',120,'uncommon',15,20,'spear','#dfe6ee'],
+['Ice Knife',200,'rare',5,15,'knife','#8fe3ff'],
+['Ice Mace',300,'rare',3,10,'mace','#8fe3ff'],
+['Snow Sword',550,'epic',2,5,'sword','#f4fbff']];
+const $=id=>document.getElementById(id),T=THREE,rnd=(a,b)=>a+Math.random()*(b-a);
+let own=[0],eq=0,kills=0,cnt={},coins=0,realm=0,open=false;
+try{const d=JSON.parse(localStorage.getItem('swordsim'));if(d){own=d.own;eq=d.eq;kills=d.kills;cnt=d.cnt||{};coins=d.coins||0;realm=d.realm||0;open=!!d.open}}catch(e){}
+// drop saved swords that are no longer in the game
+own=own.filter(i=>i<S.length);if(!own.includes(eq))eq=Math.max(...own);
+own.forEach(i=>cnt[i]=cnt[i]||1);
+const save=()=>{try{localStorage.setItem('swordsim',JSON.stringify({own,eq,kills,cnt,coins,realm,open}))}catch(e){}};
+let ren;
+try{ren=new T.WebGLRenderer({antialias:true})}catch(e){$('msg').textContent='3D could not start. Try another browser or turn on hardware acceleration.';throw e}
+ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.shadowMap.enabled=true;$('wrap').prepend(ren.domElement);
+const sc=new T.Scene(),cam=new T.PerspectiveCamera(60,1,.1,200);
+sc.background=new T.Color('#9fd0e8');sc.fog=new T.Fog('#9fd0e8',45,140);
+sc.add(new T.HemisphereLight('#ffffff','#40603a',.75));
+const sun=new T.DirectionalLight('#fff2d0',.7);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25});sc.add(sun,sun.target);
+const mats={},mat=c=>mats[c]||(mats[c]=new T.MeshLambertMaterial({color:c}));
+function add(p,geo,c,x,y,z){const m=new T.Mesh(geo,typeof c=='string'?mat(c):c);m.position.set(x,y,z);m.castShadow=true;p.add(m);return m}
+const box=(p,w,h,d,c,x,y,z)=>add(p,new T.BoxGeometry(w,h,d),c,x,y,z);
+const L=32;
+const ground=add(sc,new T.PlaneGeometry(200,200),'#4f8a45',0,0,0);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;ground.castShadow=false;
+const trunk=new T.CylinderGeometry(.35,.55,6,7),cone=new T.ConeGeometry(2.2,5,8),tuft=new T.ConeGeometry(.12,.45,4);
+for(let i=0;i<350;i++)add(sc,tuft,'#3f7438',rnd(-L,L),.2,rnd(-L,L)).castShadow=false;
+const spots=[];
+for(let i=0;i<600&&spots.length<55;i++){const x=rnd(-L,L),z=rnd(-L,L);if(Math.hypot(x,z)<8||(z>L-12&&Math.abs(x)<8)||spots.some(q=>Math.hypot(q[0]-x,q[1]-z)<7))continue;
+spots.push([x,z]);add(sc,trunk,'#5b3b22',x,3,z);add(sc,cone,'#1f5130',x,8,z);add(sc,cone,'#2b6a3c',x,10.6,z).scale.setScalar(.75)}
+// rocky foothills and a ring of tall snowy mountains close off the forest
+const rock=new T.DodecahedronGeometry(2);
+for(let side=0;side<4;side++){const at=(u,out)=>[[u,out],[out,-u],[-u,-out],[-out,u]][side];
+for(let u=-L-2;u<L+2;u+=3){const[x,z]=at(u,L+3),m=add(sc,rock,'#6d6f6a',x,.5,z);m.rotation.set(rnd(0,3),rnd(0,3),0);m.scale.setScalar(rnd(.8,1.4));m.castShadow=false}
+for(let u=-L-22;u<L+22;u+=9){const[x,z]=at(u,L+22),h=rnd(24,38),r=rnd(11,14),turn=rnd(0,6);
+for(const[k,c,y]of[[1,'#5f6670',h/2],[.3,'#f2f6fa',h*.853]]){const m=add(sc,new T.ConeGeometry(r*k,h*k,7),c,x,y,z);m.rotation.y=turn;m.castShadow=false}}}
+const P=new T.Group();sc.add(P);
+// the realm gate on the far side of the map
+const gate=new T.Group(),doors=new T.Group();sc.add(gate);gate.add(doors);
+for(const x of[-4,4]){box(gate,2,10,2,'#77706a',x,5,L+.5);box(gate,2.5,.8,2.5,'#55504b',x,10.4,L+.5)}
+box(gate,10,1.6,1.6,'#77706a',0,9,L+.5);box(gate,1.2,1.2,.3,'#ffd84a',0,9,L-.4);
+for(const x of[-1.5,1.5]){box(doors,2.95,8,.5,'#6b4226',x,4,L+.5);for(const y of[1.5,4,6.5])box(doors,2.95,.3,.6,'#33302e',x,y,L+.5)}
+// colours that turn wintry in the second realm
+const WINTER={'#4f8a45':'#e6eef5','#3f7438':'#c3d6e4','#1f5130':'#3f6a7c','#2b6a3c':'#eef6fb','#5f6670':'#8ca3bd','#6d6f6a':'#b5c9da'};
+function theme(){for(const c in WINTER)mats[c].color.set(realm?WINTER[c]:c);
+const sky=realm?'#c6d6e6':'#9fd0e8';sc.background.set(sky);sc.fog.color.set(sky)}
+// dark tunic, gold belt, steel shoulders, hood with glowing eyes, red cape
+box(P,.8,.9,.45,'#2b3350',0,1.25,0);box(P,.84,.14,.49,'#e0b040',0,.9,0);box(P,.16,.18,.04,'#fff0a0',0,.9,.26);
+box(P,.5,.45,.45,'#f0c29a',0,1.95,0);box(P,.62,.2,.6,'#a8232f',0,2.26,-.02);box(P,.62,.5,.15,'#a8232f',0,1.98,-.25);
+for(const x of[-.29,.29])box(P,.08,.45,.45,'#a8232f',x,1.98,-.02);
+box(P,.52,.2,.04,'#20222c',0,1.82,.23);box(P,.6,.14,.55,'#a8232f',0,1.69,0);
+const glow=new T.MeshBasicMaterial({color:'#7ff6ff'});
+for(const x of[-.11,.11])box(P,.11,.06,.02,glow,x,2.04,.235);
+for(const x of[-.52,.52])box(P,.36,.24,.5,'#b9c4d0',x,1.67,0);
+const limb=(x,y,c,end,w,h)=>{const g=new T.Group();g.position.set(x,y,0);box(g,w,h,w,c,0,-h/2,0);box(g,w+.05,.25,w+.08,end,0,-h+.1,.02);P.add(g);return g};
+const legs=[-.2,.2].map(x=>limb(x,.8,'#20222c','#6b4226',.3,.8));
+const arm=limb(.52,1.6,'#2b3350','#6b4226',.23,.75);const rarm=limb(-.52,1.6,'#2b3350','#6b4226',.23,.65);
+const cape=new T.Group();cape.position.set(0,1.65,-.3);box(cape,.78,1.25,.06,'#a8232f',0,-.62,0);P.add(cape);
+const hand=new T.Group();hand.position.set(-.08,-.6,.1);rarm.add(hand);
+// everything above the hips twists and leans together
+const torso=new T.Group();torso.position.y=.8;
+for(const c of[...P.children])if(!legs.includes(c)){c.position.y-=.8;torso.add(c)}
+P.add(torso);
+// poses: twist, lean, sword arm x, z, wrist, free arm x, z, left leg, right leg
+const DUR=.4,REST=[0,0,-.25,0,-.45,0,0,0,0],
+UP=[-.85,-.12,-2.6,-.5,-.4,-.9,.3,-.35,.3],
+SLASH=[.85,.32,-.7,.6,.9,.7,.5,-.6,.5],
+KEYS=[[0,REST],[.3,UP],[.55,SLASH],[.72,SLASH],[1,REST]];
+let due=false;
+function pose(u){let i=1;while(i<KEYS.length-1&&u>KEYS[i][0])i++;
+const[a,p]=KEYS[i-1],[b,q]=KEYS[i];let t=Math.max(0,Math.min(1,(u-a)/(b-a)));t=t*t*(3-2*t);
+return p.map((v,j)=>v+(q[j]-v)*t)}
+let blade;
+function weapon(){while(hand.children.length)hand.remove(hand.children[0]);
+const s=S[eq],t=s[5];blade=new T.MeshLambertMaterial({color:s[6]});
+if(t=='stick')box(hand,.09,.09,1,blade,0,0,.45);
+if(t=='club'){box(hand,.14,.14,.8,blade,0,0,.35);box(hand,.34,.34,.6,blade,0,0,.95)}
+if(t=='sword'||t=='katana'){box(hand,.11,.11,.4,'#5a3a1a',0,0,.05);box(hand,.1,.5,.1,'#5a3a1a',0,0,.3);
+const k=t=='katana';box(hand,.07,k?.14:.24,k?1.5:1.2,blade,0,0,k?1.1:.95);
+add(hand,new T.ConeGeometry(k?.08:.13,.3,4),blade,0,0,k?2:1.7).rotation.x=Math.PI/2}
+if(t=='knife'){box(hand,.11,.11,.35,'#33486b',0,0,.05);box(hand,.1,.32,.1,'#33486b',0,0,.27);box(hand,.07,.2,.6,blade,0,0,.62);add(hand,new T.ConeGeometry(.11,.3,4),blade,0,0,1.07).rotation.x=Math.PI/2}
+if(t=='mace'){box(hand,.11,.11,1.2,'#33486b',0,0,.45);add(hand,new T.IcosahedronGeometry(.38),blade,0,0,1.25);for(const[x,y]of[[1,0],[-1,0],[0,1],[0,-1]])box(hand,.13,.13,.13,'#e8fbff',x*.4,y*.4,1.25)}
+if(t=='axe'){box(hand,.11,.11,1.4,'#7a4a22',0,0,.55);box(hand,.12,.6,.45,blade,0,.22,1.05)}
+if(t=='spear'){box(hand,.09,.09,2.2,'#7a4a22',0,0,.6);add(hand,new T.ConeGeometry(.18,.55,4),blade,0,0,1.95).rotation.x=Math.PI/2}}
+function animal(cow){if(realm)return beast(cow);
+const g=new T.Group(),body=new T.MeshLambertMaterial({color:'#f4efe6'}),legs=[];
+const w=cow?1.1:.9,len=cow?1.9:1.3,h=cow?.95:.85,leg=cow?.65:.45,y=leg+h/2;
+box(g,w,h,len,body,0,y,0);
+for(const x of[-1,1])for(const z of[-1,1])legs.push(box(g,.22,leg,.22,'#33271e',x*(w/2-.18),leg/2,z*(len/2-.22)));
+const hz=len/2+.2,hy=y+.35;
+box(g,.62,.62,.55,cow?body:'#4a3b32',0,hy,hz);
+for(const x of[-.16,.16])box(g,.09,.09,.03,cow?'#222':'#fff',x,hy+.08,hz+.29);
+if(cow){box(g,.5,.25,.15,'#e8a0a0',0,hy-.18,hz+.31);for(const x of[-.28,.28])box(g,.12,.28,.12,'#c9a96a',x,hy+.4,hz);
+box(g,w+.04,.45,.5,'#2e2621',0,y+.15,.25);box(g,w+.04,.4,.4,'#2e2621',0,y-.15,-.55)}
+else for(const x of[-.28,.28])for(const z of[-.35,.3])add(g,new T.SphereGeometry(.34,7,6),body,x,y+h/2-.1,z);
+return finish(cow,g,body,legs,hy+.8)}
+// mountain goats (cow=false) and yetis (cow=true)
+function beast(yeti){const g=new T.Group(),body=new T.MeshLambertMaterial({color:yeti?'#f7fbff':'#cfc6b4'}),legs=[];
+if(yeti){for(const x of[-.45,.45])legs.push(box(g,.55,1,.65,body,x,.5,0));
+box(g,1.7,1.6,1.1,body,0,1.8,0);box(g,1,.9,.9,body,0,3,.1);box(g,.7,.55,.05,'#7fa8d8',0,2.95,.57);
+for(const x of[-.18,.18])box(g,.13,.1,.03,'#111',x,3.05,.61);box(g,.35,.1,.03,'#111',0,2.8,.61);
+for(const x of[-1.12,1.12]){box(g,.5,1.7,.55,body,x,1.6,0);box(g,.55,.4,.6,'#7fa8d8',x,.65,0)}}
+else{box(g,.85,.75,1.4,body,0,.95,0);for(const x of[-.28,.28])for(const z of[-.5,.5])legs.push(box(g,.2,.6,.2,'#4b4238',x,.3,z));
+box(g,.5,.55,.55,body,0,1.55,.85);box(g,.12,.35,.12,'#eee6d6',0,1.15,1.05);
+for(const x of[-.18,.18]){box(g,.08,.08,.03,'#111',x,1.62,1.14);box(g,.13,.55,.13,'#3a3028',x,2.02,.7).rotation.x=-.6}}
+return finish(yeti,g,body,legs,yeti?4.1:2.7)}
+function finish(cow,g,body,legs,top){
+const cvs=document.createElement('canvas');cvs.width=256;cvs.height=64;
+const bar=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(cvs),fog:false}));bar.scale.set(1.8,.45,1);bar.position.y=top;g.add(bar);sc.add(g);
+const a={cow,g,body,bar,legs,max:realm?(cow?750:400):(cow?60:25)};respawn(a);return a}
+function respawn(a){do{a.g.position.set(rnd(-L+3,L-3),0,rnd(-L+3,L-3))}while(a.g.position.distanceTo(P.position)<12);
+a.hp=a.max;a.t=0;a.flash=0;a.vx=a.vz=0;drawBar(a)}
+// health bar with numbers, redrawn only when health changes
+function drawBar(a){const c=a.bar.material.map.image,g=c.getContext('2d'),hp=Math.max(0,a.hp);
+g.fillStyle='#1b120c';g.fillRect(0,0,256,64);g.fillStyle='#7a1f1f';g.fillRect(6,6,244,52);
+g.fillStyle='#2f9e3f';g.fillRect(6,6,244*hp/a.max,52);
+g.font='bold 36px Verdana';g.textAlign='center';g.textBaseline='middle';g.lineWidth=6;g.strokeStyle='#000';g.fillStyle='#fff';
+const t=hp+'/'+a.max+' HP';g.strokeText(t,128,34);g.fillText(t,128,34);a.bar.material.map.needsUpdate=true}
+let A;const spawnAll=()=>{A=[...Array(26)].map((_,i)=>animal(i>=15))};spawnAll();
+// step through the gate into the other realm
+function travel(){A.forEach(a=>sc.remove(a.g));realm=1-realm;theme();P.position.set(0,0,L-10);face=yaw=yawT=Math.PI;spawnAll();save();
+$('msg').textContent=realm?'Winter realm: hunt mountain goats and yetis.':'Back in the forest.'}
+function unlock(){if(open||Math.hypot(P.position.x,P.position.z-L)>8)return;
+if(coins<350){$('msg').textContent='The gate needs 350 coins. You have '+coins+'.';return}
+coins-=350;open=true;save();ui();$('msg').textContent='Gate unlocked. Walk through it.'}
+$('gateBtn').onclick=e=>{e.target.blur();unlock()};
+let pops=[];
+const tag=(r,t)=>R[r]=='rainbow'?`<span class="rainbow">${t}</span>`:`<span style="color:${R[r]}">${t}</span>`;
+const edge=i=>S[i][2]=='secret'?'#fff':R[S[i][2]];
+// a picture of each sword, drawn pointing to the top right
+const ICON=S.map((s,i)=>{const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=s[5];
+let col=s[6];if(s[2]=='secret'){col=g.createLinearGradient(-20,0,40,0);['#f44','#fa0','#ee0','#3c3','#39f','#a4f'].forEach((h,j)=>col.addColorStop(j/5,h))}
+g.translate(48,48);g.rotate(-Math.PI/4);
+const r=(x,y,w,h,f)=>{g.fillStyle=f;g.fillRect(x,y,w,h)},tri=(x,h,len)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,-h);g.lineTo(x+len,0);g.lineTo(x,h);g.fill()};
+if(t=='stick'){r(-40,-4,80,8,col);r(8,-16,6,14,col)}
+if(t=='club'){r(-40,-5,50,10,col);r(6,-13,36,26,col)}
+if(t=='sword'||t=='katana'){const h=t=='katana'?5:9;r(-44,-4,20,8,'#5a3a1a');r(-26,-17,7,34,'#5a3a1a');r(-19,-h,52,h*2,col);tri(33,h,14)}
+if(t=='knife'){r(-30,-4,22,8,'#33486b');r(-10,-12,6,24,'#33486b');r(-4,-7,26,14,col);tri(22,7,12)}
+if(t=='mace'){r(-44,-4,56,8,'#33486b');g.fillStyle=col;g.beginPath();g.arc(20,0,17,0,7);g.fill();for(const[x,y]of[[36,-4],[16,-24],[16,16]])r(x,y,8,8,col)}
+if(t=='axe'){r(-44,-4,82,8,'#7a4a22');r(14,-28,22,32,col)}
+if(t=='spear'){r(-48,-3,76,6,'#7a4a22');tri(26,12,24)}
+return c.toDataURL()});
+const card=(i,tagName,cls,extra)=>{const s=S[i];return `<${tagName} class="card ${cls}" data-i="${i}" style="border-color:${edge(i)}"><img src="${ICON[i]}" alt="">${tag(s[2],s[0])}<br>${s[1]} dmg<br>${tag(s[2],s[2])}${extra}</${tagName}>`};
+function ui(){const s=S[eq];$('hud').innerHTML=`${tag(s[2],s[0])}<br>${s[1]} damage, ${tag(s[2],s[2])}<br>Animals slain: ${kills}<br><span style="color:#ffd84a">Coins: ${coins}</span>`;
+$('bag').innerHTML=`<b>Inventory</b> (click a sword to equip it)<div class="grid">${S.map((s,i)=>own.includes(i)?card(i,'button','',`<span class="check" style="color:#fff;font-size:15px">x${cnt[i]}</span>`+(i==eq?'<br>Equipped':'')):'').join('')}</div>`;
+$('idx').innerHTML=`<b>Sword index</b> ${own.length}/${S.length} collected<div class="grid">${S.map((s,i)=>own.includes(i)?card(i,'div','','<span class="check">✔</span>'):card(i,'div','no','')).join('')}</div>`}
+// opening one menu closes the other
+function toggle(id){const open=$(id).style.display=='block';$('bag').style.display=$('idx').style.display='none';if(id&&!open)$(id).style.display='block'}
+$('bagBtn').onclick=e=>{e.target.blur();toggle('bag')};$('idxBtn').onclick=e=>{e.target.blur();toggle('idx')};
+$('bag').onclick=e=>{const b=e.target.closest('[data-i]');if(b){eq=+b.dataset.i;save();ui();weapon()}};
+function drop(cow){let r=Math.random()*100;
+for(let i=realm*6;i<realm*6+6;i++){r-=S[i][cow?4:3];if(r<0){const s=S[i];cnt[i]=(cnt[i]||0)+1;
+if(!own.includes(i)){own.push(i);if(s[1]>S[eq][1]){eq=i;weapon()}$('msg').innerHTML=`New sword: ${tag(s[2],s[0])} (${s[1]} dmg)`}
+else $('msg').innerHTML=`Found another ${tag(s[2],s[0])} (x${cnt[i]})`;return}}
+$('msg').textContent='No sword this time.'}
+let swingT=0,cool=0,face=0,yaw=0,yawT=0,walk=0;
+const ease=(k,dt)=>1-Math.exp(-k*dt);
+function swing(){if(cool>0)return;cool=.45;swingT=DUR;due=true}
+function hit(){due=false;
+const p=P.position,reach=S[eq][5]=='spear'?3.6:2.7;
+for(const a of A){const dx=a.g.position.x-p.x,dz=a.g.position.z-p.z,d=Math.hypot(dx,dz),df=Math.atan2(dx,dz)-face;
+if(d<reach&&(Math.cos(df)>.25||d<1.2)){a.hp-=S[eq][1];a.flash=.15;a.vx=dx/d*4;a.vz=dz/d*4;a.t=.5;
+const el=document.createElement('div');el.className='pop';el.textContent='-'+S[eq][1];$('wrap').append(el);pops.push({el,v:a.g.position.clone().setY(2.4),t:.7});
+drawBar(a);
+if(a.hp<=0){kills++;drop(a.cow);
+// 1 coin for every 5 max health
+const gain=Math.round(a.max/5),tip=document.createElement('div');coins+=gain;
+tip.className='pop';tip.style.color='#ffd84a';tip.textContent='+'+gain+' coins';$('wrap').append(tip);pops.push({el:tip,v:a.g.position.clone().setY(3.3),t:1.2});
+respawn(a);save();ui()}}}}
+const keys={},ptr={};
+onkeydown=e=>{keys[e.code]=1;if(!e.repeat){if(e.code=='KeyE')toggle('bag');if(e.code=='KeyF')toggle('idx');if(e.code=='KeyG')unlock();if(e.code=='Escape')toggle()}
+if(e.code=='Space'){e.preventDefault();swing()}if(e.code.startsWith('Arrow'))e.preventDefault()};
+onkeyup=e=>keys[e.code]=0;onblur=()=>{for(const k in keys)keys[k]=0};
+const cv=ren.domElement;
+// touch: left half moves, right half looks. mouse: drag looks, click swings
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);ptr[e.pointerId]={move:e.pointerType!='mouse'&&e.clientX<innerWidth/2,x:e.clientX,y:e.clientY,lx:e.clientX,dx:0,dy:0,far:0,mouse:e.pointerType=='mouse'}};
+cv.onpointermove=e=>{const q=ptr[e.pointerId];if(!q)return;q.dx=e.clientX-q.x;q.dy=e.clientY-q.y;q.far=Math.max(q.far,Math.hypot(q.dx,q.dy));
+if(!q.move&&(!q.mouse||q.far>=6))yawT-=(e.clientX-q.lx)*.006;q.lx=e.clientX};
+cv.onpointerup=cv.onpointercancel=e=>{const q=ptr[e.pointerId];if(q&&q.mouse&&q.far<6&&e.type=='pointerup'){face=yaw;swing()}delete ptr[e.pointerId]};
+$('hit').onpointerdown=swing;
+function size(){const w=$('wrap').clientWidth,h=$('wrap').clientHeight;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+onresize=size;size();
+let last=performance.now();
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+yawT+=((keys.ArrowLeft||0)-(keys.ArrowRight||0))*2.4*dt;
+yaw+=(yawT-yaw)*ease(9,dt);
+let side=(keys.KeyD||0)-(keys.KeyA||0),fwd=(keys.KeyW||keys.ArrowUp||0)-(keys.KeyS||keys.ArrowDown||0);
+for(const q of Object.values(ptr))if(q.move&&q.far>10){side=q.dx;fwd=-q.dy}
+const sy=Math.sin(yaw),cy=Math.cos(yaw),p=P.position,l=Math.hypot(side,fwd);
+if(l){const dx=(sy*fwd-cy*side)/l,dz=(cy*fwd+sy*side)/l;p.x=Math.max(-L,Math.min(L,p.x+dx*7*dt));p.z=Math.max(-L,Math.min(L,p.z+dz*7*dt));face=Math.atan2(dx,dz);walk+=dt*11}
+// turn the short way round, a bit at a time
+P.rotation.y+=Math.atan2(Math.sin(face-P.rotation.y),Math.cos(face-P.rotation.y))*ease(12,dt);
+const step=l?Math.sin(walk)*.7:0,k=ease(15,dt);
+legs[0].rotation.x+=(step-legs[0].rotation.x)*k;legs[1].rotation.x=-legs[0].rotation.x;arm.rotation.x=-legs[0].rotation.x;
+cape.rotation.x+=((l?.65+Math.sin(walk)*.1:.08+Math.sin(now/600)*.03)-cape.rotation.x)*ease(7,dt);
+cool-=dt;swingT-=dt;
+const u=swingT>0?1-swingT/DUR:1,s=pose(u);
+if(due&&u>=.42)hit();
+torso.rotation.set(s[1],s[0],0);rarm.rotation.set(s[2],0,s[3]);hand.rotation.x=s[4];
+arm.rotation.z=s[6];if(swingT>0){arm.rotation.x=s[5];if(!l){legs[0].rotation.x=s[7];legs[1].rotation.x=s[8]}}
+if(S[eq][2]=='secret')blade.color.setHSL(now/2000%1,1,.55);
+for(const a of A){const q=a.g.position;a.t-=dt;a.flash-=dt;
+if(a.t<0){a.t=rnd(1,3);const d=rnd(0,6.28),v=Math.random()<.5?0:1.3;a.vx=Math.sin(d)*v;a.vz=Math.cos(d)*v}
+q.x=Math.max(-L,Math.min(L,q.x+a.vx*dt));q.z=Math.max(-L,Math.min(L,q.z+a.vz*dt));
+const moving=a.vx||a.vz;if(moving&&a.flash<0)a.g.rotation.y=Math.atan2(a.vx,a.vz);
+a.legs.forEach((m,i)=>m.rotation.x=moving?Math.sin(now/130+(i%3?3:0))*.4:0);
+a.body.emissive.set(a.flash>0?'#a01810':'#000')}
+doors.visible=!open;
+$('gateBtn').style.display=!open&&Math.hypot(p.x,p.z-L)<8?'block':'none';
+if(open&&p.z>L-1.2&&Math.abs(p.x)<2.8)travel();
+cam.position.set(p.x-Math.sin(yaw)*8,5.5,p.z-Math.cos(yaw)*8);gate.visible=cam.position.z<L;cam.lookAt(p.x,1.6,p.z);
+sun.position.set(p.x+10,20,p.z+6);sun.target.position.copy(p);
+pops=pops.filter(o=>{o.t-=dt;if(o.t<0){o.el.remove();return false}o.v.y+=dt;const v=o.v.clone().project(cam);
+o.el.style.left=(v.x+1)/2*cv.clientWidth+'px';o.el.style.top=(1-v.y)/2*cv.clientHeight+'px';return v.z<1});
+ren.render(sc,cam);requestAnimationFrame(loop)}
+theme();weapon();ui();requestAnimationFrame(loop);
+</script></body></html>
