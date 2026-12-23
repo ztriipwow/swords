@@ -210,10 +210,10 @@ let blade;
 function build(i,h,blade){const[,,rar,,,t,col]=S[i];
 const shade=k=>'#'+new T.Color(col).multiplyScalar(k).getHexString(),dark=shade(.65),light='#'+new T.Color(col).lerp(new T.Color('#fff'),.55).getHexString(),gem=rar=='secret'?'#ffffff':R[rar];
 const b=(w,ht,d,c,y,z,x=0)=>box(h,w,ht,d,c,x,y,z);
-if(rar=='secret')adorn(i,h);
 const tip=(r,len,z,c=blade,y=0,flat=.4)=>{const m=add(h,new T.ConeGeometry(r,len,4),c,0,y,z);m.rotation.x=Math.PI/2;m.scale.x=flat;return m};
 const ball=(r,c,y,z,x=0)=>add(h,new T.IcosahedronGeometry(r),c,x,y,z);
 const grip=(z,len,c)=>{b(.1,.1,len,c,0,z);for(let k=z-len/2+.05;k<z+len/2;k+=.11)b(.13,.13,.035,'#2a1a10',0,k)};
+if(rar=='secret'){adorn(i,h);return unique()}
 if(t=='stick'){b(.09,.09,1.1,blade,0,.45);b(.06,.3,.06,blade,.14,.6).rotation.x=.6;b(.05,.2,.05,blade,-.1,.85).rotation.x=-.7;b(.03,.14,.2,'#4f9a3a',.3,.72);grip(.02,.3,'#6b4226')}
 if(t=='club'){grip(.05,.45,'#5a3a1a');b(.14,.14,.45,blade,0,.5);b(.28,.28,.3,blade,0,.8);b(.36,.36,.55,blade,0,1.15);ball(.09,gem,0,-.22);
 for(const z of[.93,1.38])b(.4,.4,.07,'#55504b',0,z);for(const z of[1.05,1.27])for(const[x,y]of[[1,0],[-1,0],[0,1],[0,-1]])tip(.06,.14,z,'#d8d8d8',y*.22,1).position.x=x*.22}
@@ -227,15 +227,29 @@ if(t=='spear'){b(.085,.085,2.2,'#7a4a22',0,.6);grip(.05,.4,'#5a3a1a');tip(.09,.2
 for(const z of[1.55,1.62,1.69])b(.14,.14,.045,'#c9b28a',0,z);for(const y of[-.14,-.2])b(.03,.3,.05,'#c0392b',y,1.52).rotation.x=.5;
 for(const y of[-.14,.14])b(.05,.1,.16,dark,y,1.78);tip(.2,.6,2.02);b(.09,.035,.45,light,0,1.95);ball(.06,gem,0,1.72,0).scale.x=1.8}
 if(t=='mace'){b(.11,.11,1.25,'#33486b',0,.45);grip(.03,.4,'#22314d');ball(.09,gem,0,-.21);for(const z of[.82,.98])b(.18,.18,.06,dark,0,z);ball(.36,blade,0,1.3);
-for(const[x,y,z]of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1]]){const m=add(h,new T.ConeGeometry(.11,.3,5),light,x*.42,y*.42,1.3+z*.42);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(x,y,z))}}}
+for(const[x,y,z]of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1]]){const m=add(h,new T.ConeGeometry(.11,.3,5),light,x*.42,y*.42,1.3+z*.42);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(x,y,z))}}
+// every secret weapon has its own shape (function declarations, so build can use them early)
+function unique(){
+const oct=(r,c,y,z,sy=1,sz=1)=>{const m=add(h,new T.OctahedronGeometry(r),c,0,y,z);m.scale.set(.4,sy,sz);return m};
+const ring=(r,z,speed,c=light)=>add(h,new T.TorusGeometry(r,.03,6,16),c,0,0,z).userData.ring=speed;
+if(i==24){grip(.03,.36,'#6b4226');ball(.13,blade,0,.3);for(const d of[-1,1]){b(.08,.1,.6,'#6b4226',d*.2,.45).rotation.x=-d*.5;oct(.22,'#2f8f3a',d*.42,.65,.7,1.6).rotation.x=-d*.6}
+b(.08,.12,1,'#6b4226',0,.7);oct(.4,blade,0,1.45,.8,1.9);b(.2,.03,1.2,light,0,1.45);for(const[y,z]of[[.3,1],[-.3,1.25],[.22,1.75]])oct(.12,light,y,z,.6,1.5).rotation.x=-y*2}
+if(i==25){b(.085,.085,2.3,'#4a6f8f',0,.55);grip(.05,.4,'#22314d');for(const d of[-1,1]){oct(.16,blade,d*.28,1.75,.6,2.4).rotation.x=-d*.5;oct(.1,light,d*.5,2.15,.6,2.2)}
+oct(.2,light,0,2.15,.8,3);for(let k=0;k<3;k++)b(.04,.75,.05,'#ffffff',0,1.45).rotation.x=k*1.05;oct(.14,blade,0,-.65,.8,2)}
+if(i==26){b(.11,.11,1.7,'#1f3f8f',0,.55);grip(.05,.42,'#e0b040');for(const d of[-1,1]){const m=add(h,new T.CylinderGeometry(.55,.55,.09,20,1,false,d>0?.3:3.45,2.5),blade,0,d*.12,1.2);m.rotation.z=Math.PI/2;b(.11,.2,.5,'#1f3f8f',d*.3,1.2)}
+ball(.2,'#d8231c',0,1.2);ring(.28,1.85,1,blade);ball(.11,light,0,1.85);ball(.12,'#1f3f8f',0,-.3)}
+if(i==27){grip(.03,.36,'#1b1030');b(.14,.7,.1,'#2a1850',0,.27);for(const d of[-1,1])oct(.18,blade,d*.45,.42,.6,1.8).rotation.x=-d*.8;
+for(const[z,r,y]of[[.62,.24,0],[1.08,.3,.08],[1.62,.26,-.07]])oct(r,blade,y,z,.9,1.15);oct(.14,light,0,2.15,.8,2.6);for(const z of[.85,1.35,1.9])ball(.055,light,0,z)}
+if(i==34){grip(.03,.36,'#3a2a55');ball(.2,'#57505f',0,.28);for(const[y,z,len,tilt,c]of[[0,1.15,1.6,0,blade],[.24,.85,1,-.3,'#c77dff'],[-.24,.95,1.15,.28,'#ff7ad9'],[.36,.55,.55,-.8,light],[-.36,.55,.55,.8,light]]){
+const m=add(h,new T.CylinderGeometry(.14,.17,len,6),c,0,y,z);m.rotation.x=Math.PI/2+tilt;m.scale.x=.5;oct(.17,c,y-Math.sin(tilt)*len/2,z+Math.cos(tilt)*len/2,.9,1.6).rotation.x=tilt}}
+if(i==41){grip(.03,.36,'#26261f');b(.2,.7,.14,'#d6b21e',0,.3);for(const y of[-.22,0,.22])b(.22,.09,.16,'#26261f',y,.3);
+for(const d of[-1,1]){b(.1,.14,1.45,'#55584a',d*.3,1.05);b(.11,.05,1.3,blade,d*.21,1.05);tip(.11,.4,1.96,blade,d*.3)}
+ball(.22,blade,0,1.1);ring(.36,1.1,3,blade);const m=add(h,new T.TorusGeometry(.36,.025,6,16),'#ffe21f',0,0,1.1);m.rotation.x=Math.PI/2;for(const z of[.65,1.55])b(.06,.5,.06,'#d6b21e',0,z)}}
+}
 // extra parts that only the secret weapons get: aura, winged guard, spinning rings, orbiting motes
 function adorn(i,h){const col=S[i][6],w=[24,25,26,27,34,41].indexOf(i);
 const lit=(o,op=1)=>new T.MeshBasicMaterial({color:o,transparent:op<1,opacity:op,blending:op<1?T.AdditiveBlending:T.NormalBlending,depthWrite:op>=1});
 const aura=add(h,new T.SphereGeometry(1,10,8),lit(col,.22),0,0,1.25);aura.scale.set(.2,.36,1.1);aura.userData.aura=true;aura.castShadow=false;
-add(h,new T.BoxGeometry(.09,.04,1.1),lit('#ffffff'),0,0,1);
-for(const d of[-1,1]){const wing=add(h,new T.ConeGeometry(.12,.75,4),col,0,d*.42,.48);wing.rotation.x=d*.85;wing.scale.x=.4;
-add(h,new T.OctahedronGeometry(.1),lit('#ffffff'),0,d*.68,.72)}
-for(const[z,r,speed]of[[.34,.24,1.5],[1.5,.33,-1]])add(h,new T.TorusGeometry(r,.022,6,6),lit(col),0,0,z).userData.ring=speed;
 // leaves, ice shards, sand grains or void crystals
 const shape=[new T.BoxGeometry(.16,.02,.09),new T.OctahedronGeometry(.07),new T.BoxGeometry(.07,.07,.07),new T.TetrahedronGeometry(.11),new T.OctahedronGeometry(.11),new T.IcosahedronGeometry(.09)][w];
 if(w==1)shape.scale(.6,.6,2);
