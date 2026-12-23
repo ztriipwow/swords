@@ -59,7 +59,14 @@ const S=[
 ['Gold Spear',1000,'rare',15,20,'spear','#ffd23c'],
 ['Sandy Club',1250,'rare',5,15,'club','#d8b26a'],
 ['Sandy Sword',1650,'epic',3,10,'sword','#d8b26a'],
-['Dual Sand Knives',2250,'legendary',2,5,'dual','#e8c57a']];
+['Dual Sand Knives',2250,'legendary',2,5,'dual','#e8c57a'],
+// cave realm: bats like sheep and golems like cows
+['Crystal Sword',2800,'rare',40,20,'sword','#7ff0ff'],
+['Crystal Axe',3500,'rare',35,30,'axe','#7ff0ff'],
+['Crystal Spear',4500,'epic',15,20,'spear','#7ff0ff'],
+['Obsidian Mace',5800,'epic',5,15,'mace','#4a3570'],
+['Amethyst Blade',7500,'legendary',3,10,'sword','#b36bff'],
+['Dual Shadow Daggers',10000,'mythic',2,5,'dual','#ff5fd0']];
 const $=id=>document.getElementById(id),T=THREE,rnd=(a,b)=>a+Math.random()*(b-a);
 let own=[0],eq=0,kills=0,cnt={},coins=0,realm=0,open=0;
 try{const d=JSON.parse(localStorage.getItem('swordsim'));if(d){own=d.own;eq=d.eq;kills=d.kills;cnt=d.cnt||{};coins=d.coins||0;realm=d.realm||0;open=+d.open||0}}catch(e){}
@@ -82,9 +89,12 @@ const L=32;
 const ground=add(sc,new T.PlaneGeometry(200,200),'#4f8a45',0,0,0);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;ground.castShadow=false;
 const trunk=new T.CylinderGeometry(.35,.55,6,7),cone=new T.ConeGeometry(2.2,5,8),tuft=new T.ConeGeometry(.12,.45,4);
 for(let i=0;i<350;i++)add(sc,tuft,'#3f7438',rnd(-L,L),.2,rnd(-L,L)).castShadow=false;
-const spots=[],woods=new T.Group(),cacti=new T.Group();sc.add(woods,cacti);
+const spots=[],woods=new T.Group(),cacti=new T.Group(),cave=new T.Group();sc.add(woods,cacti,cave);
+const shine=['#7ff0ff','#d08bff'].map(c=>new T.MeshBasicMaterial({color:c}));
 for(let i=0;i<600&&spots.length<55;i++){const x=rnd(-L,L),z=rnd(-L,L);if(Math.hypot(x,z)<8||(Math.abs(z)>L-12&&Math.abs(x)<8)||spots.some(q=>Math.hypot(q[0]-x,q[1]-z)<7))continue;
 spots.push([x,z]);add(woods,trunk,'#5b3b22',x,3,z);add(woods,cone,'#1f5130',x,8,z);add(woods,cone,'#2b6a3c',x,10.6,z).scale.setScalar(.75);
+add(cave,new T.ConeGeometry(1.3,rnd(4,8),6),'#6a6272',x,2.5,z);
+for(const[dx,h]of[[1.4,1.4],[1.9,.8]])add(cave,new T.ConeGeometry(.25,h,5),shine[spots.length%2],x+dx,h/2,z).rotation.z=-.25;
 const G='#3f8f4a';box(cacti,.9,5,.9,G,x,2.5,z);box(cacti,1,.4,.4,G,x+.9,2.2,z);box(cacti,.5,1.8,.5,G,x+1.4,3.1,z);box(cacti,1,.4,.4,G,x-.9,3,z);box(cacti,.5,1.4,.5,G,x-1.4,3.7,z)}
 // rocky foothills and a ring of tall snowy mountains close off the forest
 const rock=new T.DodecahedronGeometry(2);
@@ -101,12 +111,13 @@ for(const x of[-1.5,1.5]){box(doors,2.95,8,.5,'#6b4226',x,4,L+.5);for(const y of
 // colours for the winter and desert realms
 const WINTER={'#4f8a45':'#e6eef5','#3f7438':'#c3d6e4','#1f5130':'#3f6a7c','#2b6a3c':'#eef6fb','#5f6670':'#8ca3bd','#6d6f6a':'#b5c9da'};
 const DESERT={'#4f8a45':'#e3c27e','#3f7438':'#b39a55','#1f5130':'#1f5130','#2b6a3c':'#2b6a3c','#5f6670':'#b5754a','#6d6f6a':'#c4955c','#f2f6fa':'#dda06a'};
-const COST=[350,10000];
+const COST=[350,10000,50000];
+const CAVE={'#4f8a45':'#4a4450','#3f7438':'#6a5a80','#1f5130':'#1f5130','#2b6a3c':'#2b6a3c','#5f6670':'#2f2a36','#6d6f6a':'#57505f','#f2f6fa':'#3d3648'};
 const back=gate.clone();back.rotation.y=Math.PI;back.children[0].visible=false;sc.add(back);
-function theme(){for(const c in DESERT)mats[c].color.set((realm==1?WINTER[c]:realm==2?DESERT[c]:c)||c);
-const sky=['#9fd0e8','#c6d6e6','#f3d9a4'][realm];sc.background.set(sky);sc.fog.color.set(sky);
-woods.visible=realm<2;cacti.visible=realm==2;
-if(realm<2)$('gateBtn').textContent=`Unlock gate: ${COST[realm]} coins (G)`}
+function theme(){for(const c in DESERT)mats[c].color.set((realm==1?WINTER[c]:realm==2?DESERT[c]:realm==3?CAVE[c]:c)||c);
+const sky=['#9fd0e8','#c6d6e6','#f3d9a4','#17111f'][realm];sc.background.set(sky);sc.fog.color.set(sky);
+woods.visible=realm<2;cacti.visible=realm==2;cave.visible=realm==3;
+if(realm<3)$('gateBtn').textContent=`Unlock gate: ${COST[realm]} coins (G)`}
 // dark tunic, gold belt, steel shoulders, hood with glowing eyes, red cape
 box(P,.8,.9,.45,'#2b3350',0,1.25,0);box(P,.84,.14,.49,'#e0b040',0,.9,0);box(P,.16,.18,.04,'#fff0a0',0,.9,.26);
 box(P,.5,.45,.45,'#f0c29a',0,1.95,0);box(P,.62,.2,.6,'#a8232f',0,2.26,-.02);box(P,.62,.5,.15,'#a8232f',0,1.98,-.25);
@@ -158,7 +169,7 @@ if(t=='mace'){b(.11,.11,1.25,'#33486b',0,.45);grip(.03,.4,'#22314d');ball(.09,ge
 for(const[x,y,z]of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1]]){const m=add(h,new T.ConeGeometry(.11,.3,5),light,x*.42,y*.42,1.3+z*.42);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(x,y,z))}}}
 function weapon(){for(const h of[hand,off])while(h.children.length)h.remove(h.children[0]);
 blade=new T.MeshLambertMaterial({color:S[eq][6]});build(eq,hand,blade);if(S[eq][5]=='dual')build(eq,off,blade)}
-function animal(cow){if(realm==1)return beast(cow);if(realm==2)return dune(cow);
+function animal(cow){if(realm==1)return beast(cow);if(realm==2)return dune(cow);if(realm==3)return den(cow);
 const g=new T.Group(),body=new T.MeshLambertMaterial({color:'#f4efe6'}),legs=[];
 const w=cow?1.1:.9,len=cow?1.9:1.3,h=cow?.95:.85,leg=cow?.65:.45,y=leg+h/2;
 box(g,w,h,len,body,0,y,0);
@@ -191,10 +202,20 @@ else{for(let i=0;i<9;i++)add(g,new T.SphereGeometry(.34-i*.022,8,6),body,Math.si
 box(g,.34,1,.34,body,0,.75,.65);box(g,.55,.4,.7,body,0,1.35,.85);box(g,.07,.03,.4,'#d8231c',0,1.28,1.35);
 for(const x of[-.17,.17])box(g,.1,.1,.03,'#111',x,1.43,1.21)}
 return finish(mummy,g,body,legs,mummy?3.8:2.2)}
+// giant bats (strong=false) and rock golems (strong=true)
+function den(golem){const g=new T.Group(),body=new T.MeshLambertMaterial({color:golem?'#827a8c':'#5b3f6e'}),legs=[];
+const eye=(x,y,z)=>box(g,.14,.1,.04,shine[golem?0:1],x,y,z);
+if(golem){for(const x of[-.5,.5])legs.push(box(g,.65,1,.7,body,x,.5,0));
+add(g,new T.DodecahedronGeometry(1.15),body,0,2,0);add(g,new T.DodecahedronGeometry(.55),body,0,3.3,.25);
+for(const x of[-1.35,1.35]){box(g,.55,1.5,.6,body,x,1.8,0);add(g,new T.DodecahedronGeometry(.5),body,x,.95,.1)}
+add(g,new T.ConeGeometry(.3,1,5),shine[0],.5,3,-.5).rotation.z=-.4;eye(-.2,3.38,.76);eye(.2,3.38,.76)}
+else{add(g,new T.SphereGeometry(.55,8,6),body,0,1.6,0);box(g,.55,.5,.5,body,0,2.1,.35);
+for(const x of[-1,1]){add(g,new T.ConeGeometry(.14,.45,4),body,x*.2,2.55,.35);box(g,1.3,.08,.8,'#3a2748',x*1.05,1.75,0).rotation.z=x*.3;box(g,.5,.07,.5,'#3a2748',x*1.85,1.85,-.1);box(g,.07,.2,.04,'#fff',x*.1,1.9,.62);eye(x*.15,2.17,.62)}}
+return finish(golem,g,body,legs,golem?4.4:3.1)}
 function finish(cow,g,body,legs,top){
 const cvs=document.createElement('canvas');cvs.width=256;cvs.height=64;
 const bar=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(cvs),fog:false}));bar.scale.set(1.8,.45,1);bar.position.y=top;g.add(bar);sc.add(g);
-const a={cow,g,body,bar,legs,max:[[25,60],[400,750],[1600,2500]][realm][+cow]};respawn(a);return a}
+const a={cow,g,body,bar,legs,max:[[25,60],[400,750],[1600,2500],[6000,11000]][realm][+cow]};respawn(a);return a}
 function respawn(a){do{a.g.position.set(rnd(-L+3,L-3),0,rnd(-L+3,L-3))}while(a.g.position.distanceTo(P.position)<12);
 a.hp=a.max;a.t=0;a.flash=0;a.vx=a.vz=0;drawBar(a)}
 // health bar with numbers, redrawn only when health changes
@@ -202,12 +223,12 @@ function drawBar(a){const c=a.bar.material.map.image,g=c.getContext('2d'),hp=Mat
 g.fillStyle='#1b120c';g.fillRect(0,0,256,64);g.fillStyle='#7a1f1f';g.fillRect(6,6,244,52);
 g.fillStyle='#2f9e3f';g.fillRect(6,6,244*hp/a.max,52);
 g.font='bold 36px Verdana';g.textAlign='center';g.textBaseline='middle';g.lineWidth=6;g.strokeStyle='#000';g.fillStyle='#fff';
-const t=hp+'/'+a.max+' HP';g.strokeText(t,128,34);g.fillText(t,128,34);a.bar.material.map.needsUpdate=true}
+const t=hp+'/'+a.max+' HP';g.strokeText(t,128,34,240);g.fillText(t,128,34,240);a.bar.material.map.needsUpdate=true}
 let A;const spawnAll=()=>{A=[...Array(26)].map((_,i)=>animal(i>=15))};spawnAll();
 // gates: forward at the far side, back at the near side
 function travel(dir){A.forEach(a=>sc.remove(a.g));realm+=dir;theme();P.position.set(0,0,-dir*(L-10));face=yaw=yawT=dir>0?0:Math.PI;spawnAll();save();
-$('msg').textContent=['Back in the forest.','Winter realm: hunt mountain goats and yetis.','Desert realm: hunt snakes and mummies.'][realm]}
-function unlock(){if(realm>1||open>realm||Math.hypot(P.position.x,P.position.z-L)>8)return;
+$('msg').textContent=['Back in the forest.','Winter realm: hunt mountain goats and yetis.','Desert realm: hunt snakes and mummies.','Cave realm: hunt giant bats and rock golems.'][realm]}
+function unlock(){if(realm>2||open>realm||Math.hypot(P.position.x,P.position.z-L)>8)return;
 if(coins<COST[realm]){$('msg').textContent=`The gate needs ${COST[realm]} coins. You have ${coins}.`;return}
 coins-=COST[realm];open=realm+1;save();ui();$('msg').textContent='Gate unlocked. Walk through it.'}
 $('gateBtn').onclick=e=>{e.target.blur();unlock()};
@@ -293,10 +314,10 @@ q.x=Math.max(-L,Math.min(L,q.x+a.vx*dt));q.z=Math.max(-L,Math.min(L,q.z+a.vz*dt)
 const moving=a.vx||a.vz;if(moving&&a.flash<0)a.g.rotation.y=Math.atan2(a.vx,a.vz);
 a.legs.forEach((m,i)=>m.rotation.x=moving?Math.sin(now/130+(i%3?3:0))*.4:0);
 a.body.emissive.set(a.flash>0?'#a01810':'#000')}
-const locked2=realm<2&&open<=realm;doors.visible=locked2;
+const locked2=realm<3&&open<=realm;doors.visible=locked2;
 $('gateBtn').style.display=locked2&&Math.hypot(p.x,p.z-L)<8?'block':'none';
-if(Math.abs(p.x)<2.8){if(realm<2&&open>realm&&p.z>L-1.2)travel(1);else if(realm>0&&p.z<1.2-L)travel(-1)}
-cam.position.set(p.x-Math.sin(yaw)*8.9*Math.cos(pitch),1.6+8.9*Math.sin(pitch),p.z-Math.cos(yaw)*8.9*Math.cos(pitch));gate.visible=realm<2&&cam.position.z<L;back.visible=realm>0&&cam.position.z>-L;cam.lookAt(p.x,1.6,p.z);
+if(Math.abs(p.x)<2.8){if(realm<3&&open>realm&&p.z>L-1.2)travel(1);else if(realm>0&&p.z<1.2-L)travel(-1)}
+cam.position.set(p.x-Math.sin(yaw)*8.9*Math.cos(pitch),1.6+8.9*Math.sin(pitch),p.z-Math.cos(yaw)*8.9*Math.cos(pitch));gate.visible=realm<3&&cam.position.z<L;back.visible=realm>0&&cam.position.z>-L;cam.lookAt(p.x,1.6,p.z);
 sun.position.set(p.x+10,20,p.z+6);sun.target.position.copy(p);
 pops=pops.filter(o=>{o.t-=dt;if(o.t<0){o.el.remove();return false}o.v.y+=dt;const v=o.v.clone().project(cam);
 o.el.style.left=(v.x+1)/2*cv.clientWidth+'px';o.el.style.top=(1-v.y)/2*cv.clientHeight+'px';return v.z<1});
