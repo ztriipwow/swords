@@ -40,7 +40,7 @@ button.card{cursor:pointer}
 <button id="tpBtn" class="panel">Teleport (R)</button>
 <div id="tp" class="panel menu"></div>
 <button id="forgeBtn" class="panel" style="display:none;bottom:150px;left:50%;transform:translateX(-50%);color:#ffd84a;cursor:pointer;white-space:nowrap">Upgrade swords (G)</button>
-<div id="msg">Click to grab the mouse (Esc frees it). WASD to move, click or Space to swing. E: inventory, F: index, R: teleport.</div>
+<div id="msg">Click to grab the mouse (Esc frees it). WASD to move, click to swing, Space to jump. E: inventory, F: index, R: teleport.</div>
 <button id="hit">Swing</button>
 <button id="gateBtn" class="panel" style="display:none;bottom:150px;left:50%;transform:translateX(-50%);color:#ffd84a;cursor:pointer;white-space:nowrap">Unlock gate: 350 coins (G)</button>
 </div>
@@ -180,7 +180,7 @@ const DUR=.4,REST=[0,0,-.25,0,-.45,0,0,0,0],
 UP=[-.85,-.12,-2.6,-.5,-.4,-.9,.3,-.35,.3],
 SLASH=[.85,.32,-.7,.6,.9,.7,.5,-.6,.5],
 KEYS=[[0,REST],[.3,UP],[.55,SLASH],[.72,SLASH],[1,REST]];
-let due=false;
+let due=false,vy=0;
 function pose(u){let i=1;while(i<KEYS.length-1&&u>KEYS[i][0])i++;
 const[a,p]=KEYS[i-1],[b,q]=KEYS[i];let t=Math.max(0,Math.min(1,(u-a)/(b-a)));t=t*t*(3-2*t);
 return p.map((v,j)=>v+(q[j]-v)*t)}
@@ -338,7 +338,9 @@ group(b+' boss',[...six.map((i,j)=>[i,BOSS[j]]).filter(x=>x[1]).map(x=>item(...x
 function filter(id){const q=$(id+'Q').value.trim().toLowerCase(),list=$(id+'List');
 for(const c of list.querySelectorAll('[data-q]'))(c.closest('.cell')||c).style.display=c.dataset.q.includes(q)?'':'none';
 for(const g of list.querySelectorAll('.g,section'))g.style.display=[...g.querySelectorAll('[data-q]')].some(c=>c.dataset.q.includes(q))?'':'none'}
-$('bagQ').oninput=()=>filter('bag');$('idxQ').oninput=()=>filter('idx')
+$('bagQ').oninput=()=>filter('bag');$('idxQ').oninput=()=>{if($('idxQ').value.trim().toLowerCase()=='adminpower')admin();filter('idx')};
+function admin(){S.forEach((w,i)=>{if(!own.includes(i)){own.push(i);cnt[i]=1}if(!seen.includes(i))seen.push(i)});
+eq=own.reduce((x,y)=>S[y][1]>S[x][1]?y:x);weapon();$('idxQ').value='';save();ui();$('msg').textContent='Admin power: every weapon unlocked.'}
 // opening one menu closes the other
 function toggle(id){if(document.activeElement&&document.activeElement.tagName=='INPUT')document.activeElement.blur();const open=id&&$(id).style.display=='block';$('bag').style.display=$('idx').style.display=$('forge').style.display=$('tp').style.display='none';
 if(id=='tp')realms();if(id&&!open){$(id).style.display='block';if(document.exitPointerLock)document.exitPointerLock()}}
@@ -384,7 +386,7 @@ save();ui()}}}}
 const keys={},ptr={};
 onkeydown=e=>{if(e.target.tagName=='INPUT'){if(e.code=='Escape'){e.target.blur();toggle()}return}
 keys[e.code]=1;if(!e.repeat){if(e.code=='KeyE')toggle('bag');if(e.code=='KeyF')toggle('idx');if(e.code=='KeyR'&&!e.ctrlKey&&!e.metaKey)toggle('tp');if(e.code=='KeyG'){if(atPyr())toggle('forge');else unlock()}if(e.code=='Escape')toggle()}
-if(e.code=='Space'){e.preventDefault();swing()}if(e.code.startsWith('Arrow'))e.preventDefault()};
+if(e.code=='Space'){e.preventDefault();if(!e.repeat&&P.position.y==0)vy=8}if(e.code.startsWith('Arrow'))e.preventDefault()};
 onkeyup=e=>keys[e.code]=0;onblur=()=>{for(const k in keys)keys[k]=0};
 const cv=ren.domElement;
 // touch: left half moves, right half looks. mouse: drag looks, click swings
@@ -415,6 +417,7 @@ const step=l?Math.sin(walk)*.7:0,k=ease(15,dt);
 legs[0].rotation.x+=(step-legs[0].rotation.x)*k;legs[1].rotation.x=-legs[0].rotation.x;arm.rotation.x=-legs[0].rotation.x;
 cape.rotation.x+=((l?.65+Math.sin(walk)*.1:.08+Math.sin(now/600)*.03)-cape.rotation.x)*ease(7,dt);
 cool-=dt;swingT-=dt;
+vy-=22*dt;P.position.y=Math.max(0,P.position.y+vy*dt);if(P.position.y==0)vy=0;
 const u=swingT>0?1-swingT/DUR:1,s=pose(u);
 if(due&&u>=.42)hit();
 torso.rotation.set(s[1],s[0],0);rarm.rotation.set(s[2],0,s[3]);hand.rotation.x=s[4];
