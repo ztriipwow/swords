@@ -330,7 +330,7 @@ return `<h3 style="margin:14px 0 0;border-bottom:2px solid #8a6a43">${place} rea
 group(a,six.map(i=>item(i,S[i][3])))+group(b,six.map(i=>item(i,S[i][4])))+
 group(b+' boss',[...six.map((i,j)=>[i,BOSS[j]]).filter(x=>x[1]).map(x=>item(...x)),item(secret(w),0.01)])}).join('')}
 // opening one menu closes the other
-function toggle(id){const open=$(id).style.display=='block';$('bag').style.display=$('idx').style.display=$('forge').style.display=$('tp').style.display='none';
+function toggle(id){const open=id&&$(id).style.display=='block';$('bag').style.display=$('idx').style.display=$('forge').style.display=$('tp').style.display='none';
 if(id=='tp')realms();if(id&&!open){$(id).style.display='block';if(document.exitPointerLock)document.exitPointerLock()}}
 $('bagBtn').onclick=e=>{e.target.blur();toggle('bag')};$('idxBtn').onclick=e=>{e.target.blur();toggle('idx')};
 // teleport: every realm up to the last gate you unlocked
