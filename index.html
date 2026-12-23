@@ -31,7 +31,7 @@ button.card{cursor:pointer}
 <button id="bagBtn" class="panel">Inventory (E)</button>
 <div id="bag" class="panel menu"></div>
 <div id="idx" class="panel menu"></div>
-<div id="msg">WASD to move, drag to look, click or Space to swing. E: inventory, F: index.</div>
+<div id="msg">Click to grab the mouse (Esc frees it). WASD to move, click or Space to swing. E: inventory, F: index.</div>
 <button id="hit">Swing</button>
 <button id="gateBtn" class="panel" style="display:none;bottom:150px;left:50%;transform:translateX(-50%);color:#ffd84a;cursor:pointer;white-space:nowrap">Unlock gate: 350 coins (G)</button>
 </div>
@@ -195,7 +195,7 @@ function ui(){const s=S[eq];$('hud').innerHTML=`${tag(s[2],s[0])}<br>${s[1]} dam
 $('bag').innerHTML=`<b>Inventory</b> (click a sword to equip it)<div class="grid">${S.map((s,i)=>own.includes(i)?card(i,'button','',`<span class="check" style="color:#fff;font-size:15px">x${cnt[i]}</span>`+(i==eq?'<br>Equipped':'')):'').join('')}</div>`;
 $('idx').innerHTML=`<b>Sword index</b> ${own.length}/${S.length} collected<div class="grid">${S.map((s,i)=>own.includes(i)?card(i,'div','','<span class="check">✔</span>'):card(i,'div','no','')).join('')}</div>`}
 // opening one menu closes the other
-function toggle(id){const open=$(id).style.display=='block';$('bag').style.display=$('idx').style.display='none';if(id&&!open)$(id).style.display='block'}
+function toggle(id){const open=$(id).style.display=='block';$('bag').style.display=$('idx').style.display='none';if(id&&!open){$(id).style.display='block';if(document.exitPointerLock)document.exitPointerLock()}}
 $('bagBtn').onclick=e=>{e.target.blur();toggle('bag')};$('idxBtn').onclick=e=>{e.target.blur();toggle('idx')};
 $('bag').onclick=e=>{const b=e.target.closest('[data-i]');if(b){eq=+b.dataset.i;save();ui();weapon()}};
 function drop(cow){let r=Math.random()*100;
@@ -223,7 +223,13 @@ if(e.code=='Space'){e.preventDefault();swing()}if(e.code.startsWith('Arrow'))e.p
 onkeyup=e=>keys[e.code]=0;onblur=()=>{for(const k in keys)keys[k]=0};
 const cv=ren.domElement;
 // touch: left half moves, right half looks. mouse: drag looks, click swings
-cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);ptr[e.pointerId]={move:e.pointerType!='mouse'&&e.clientX<innerWidth/2,x:e.clientX,y:e.clientY,lx:e.clientX,dx:0,dy:0,far:0,mouse:e.pointerType=='mouse'}};
+// click to grab the cursor, then the mouse alone looks around
+let pitch=.45;
+const locked=()=>document.pointerLockElement==cv;
+document.addEventListener('mousemove',e=>{if(!locked())return;yawT-=e.movementX*.0025;pitch=Math.max(.08,Math.min(1.1,pitch+e.movementY*.002))});
+cv.onpointerdown=e=>{if(e.pointerType=='mouse'){if(locked()){if(e.button==0){face=yaw;swing()}return}
+try{const r=cv.requestPointerLock();if(r)r.catch(()=>{})}catch(x){}}
+cv.setPointerCapture(e.pointerId);ptr[e.pointerId]={move:e.pointerType!='mouse'&&e.clientX<innerWidth/2,x:e.clientX,y:e.clientY,lx:e.clientX,dx:0,dy:0,far:0,mouse:e.pointerType=='mouse'}};
 cv.onpointermove=e=>{const q=ptr[e.pointerId];if(!q)return;q.dx=e.clientX-q.x;q.dy=e.clientY-q.y;q.far=Math.max(q.far,Math.hypot(q.dx,q.dy));
 if(!q.move&&(!q.mouse||q.far>=6))yawT-=(e.clientX-q.lx)*.006;q.lx=e.clientX};
 cv.onpointerup=cv.onpointercancel=e=>{const q=ptr[e.pointerId];if(q&&q.mouse&&q.far<6&&e.type=='pointerup'){face=yaw;swing()}delete ptr[e.pointerId]};
@@ -258,7 +264,7 @@ a.body.emissive.set(a.flash>0?'#a01810':'#000')}
 doors.visible=!open;
 $('gateBtn').style.display=!open&&Math.hypot(p.x,p.z-L)<8?'block':'none';
 if(open&&p.z>L-1.2&&Math.abs(p.x)<2.8)travel();
-cam.position.set(p.x-Math.sin(yaw)*8,5.5,p.z-Math.cos(yaw)*8);gate.visible=cam.position.z<L;cam.lookAt(p.x,1.6,p.z);
+cam.position.set(p.x-Math.sin(yaw)*8.9*Math.cos(pitch),1.6+8.9*Math.sin(pitch),p.z-Math.cos(yaw)*8.9*Math.cos(pitch));gate.visible=cam.position.z<L;cam.lookAt(p.x,1.6,p.z);
 sun.position.set(p.x+10,20,p.z+6);sun.target.position.copy(p);
 pops=pops.filter(o=>{o.t-=dt;if(o.t<0){o.el.remove();return false}o.v.y+=dt;const v=o.v.clone().project(cam);
 o.el.style.left=(v.x+1)/2*cv.clientWidth+'px';o.el.style.top=(1-v.y)/2*cv.clientHeight+'px';return v.z<1});
