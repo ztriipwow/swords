@@ -66,7 +66,12 @@ const S=[
 ['Crystal Spear',4500,'epic',15,20,'spear','#7ff0ff'],
 ['Obsidian Mace',5800,'epic',5,15,'mace','#4a3570'],
 ['Amethyst Blade',7500,'legendary',3,10,'sword','#b36bff'],
-['Dual Shadow Daggers',10000,'legendary',2,5,'dual','#ff5fd0']];
+['Dual Shadow Daggers',10000,'legendary',2,5,'dual','#ff5fd0'],
+// secret weapons, one per realm, only from that realm's boss
+['Heart of the Forest',200,'secret',0,0,'sword','#5cff6a'],
+['Frostbite Fang',2000,'secret',0,0,'spear','#bff4ff'],
+["Pharaoh's Curse",8000,'secret',0,0,'axe','#ffcf2e'],
+['Void Crystal Blade',35000,'secret',0,0,'sword','#9a4dff']];
 const $=id=>document.getElementById(id),T=THREE,rnd=(a,b)=>a+Math.random()*(b-a);
 let own=[0],eq=0,kills=0,cnt={},coins=0,realm=0,open=0;
 try{const d=JSON.parse(localStorage.getItem('swordsim'));if(d){own=d.own;eq=d.eq;kills=d.kills;cnt=d.cnt||{};coins=d.coins||0;realm=d.realm||0;open=+d.open||0}}catch(e){}
@@ -148,7 +153,7 @@ const off=new T.Group();off.position.set(.08,-.6,.1);off.rotation.x=-.45;arm.add
 let blade;
 // builds the detailed model of weapon i, pointing along +z. The cutting side is -y
 function build(i,h,blade){const[,,rar,,,t,col]=S[i];
-const shade=k=>'#'+new T.Color(col).multiplyScalar(k).getHexString(),dark=shade(.65),light='#'+new T.Color(col).lerp(new T.Color('#fff'),.55).getHexString(),gem=R[rar];
+const shade=k=>'#'+new T.Color(col).multiplyScalar(k).getHexString(),dark=shade(.65),light='#'+new T.Color(col).lerp(new T.Color('#fff'),.55).getHexString(),gem=rar=='secret'?'#ffffff':R[rar];
 const b=(w,ht,d,c,y,z,x=0)=>box(h,w,ht,d,c,x,y,z);
 const tip=(r,len,z,c=blade,y=0,flat=.4)=>{const m=add(h,new T.ConeGeometry(r,len,4),c,0,y,z);m.rotation.x=Math.PI/2;m.scale.x=flat;return m};
 const ball=(r,c,y,z,x=0)=>add(h,new T.IcosahedronGeometry(r),c,x,y,z);
@@ -224,7 +229,11 @@ g.fillStyle='#1b120c';g.fillRect(0,0,256,64);g.fillStyle='#7a1f1f';g.fillRect(6,
 g.fillStyle='#2f9e3f';g.fillRect(6,6,244*hp/a.max,52);
 g.font='bold 36px Verdana';g.textAlign='center';g.textBaseline='middle';g.lineWidth=6;g.strokeStyle='#000';g.fillStyle='#fff';
 const t=hp+'/'+a.max+' HP';g.strokeText(t,128,34,240);g.fillText(t,128,34,240);a.bar.material.map.needsUpdate=true}
-let A;const spawnAll=()=>{A=[...Array(26)].map((_,i)=>animal(i>=15))};spawnAll();
+let A;const bossAt=[0,0,0,0];
+const spawnAll=()=>{A=[...Array(26)].map((_,i)=>animal(i>=15));
+// the boss: a giant crowned version of the stronger animal
+const b=animal(true);b.boss=true;b.max=b.hp=[600,7500,25000,110000][realm];drawBar(b);b.g.scale.setScalar(2.2);
+add(b.g,new T.ConeGeometry(.45,.5,5),'#ffd84a',0,b.bar.position.y+.55,0);A.push(b)};spawnAll();
 // gates: forward at the far side, back at the near side
 function travel(dir){A.forEach(a=>sc.remove(a.g));realm+=dir;theme();P.position.set(0,0,-dir*(L-10));face=yaw=yawT=dir>0?0:Math.PI;spawnAll();save();
 $('msg').textContent=['Back in the forest.','Winter realm: hunt mountain goats and yetis.','Desert realm: hunt snakes and mummies.','Cave realm: hunt giant bats and rock golems.'][realm]}
@@ -251,8 +260,10 @@ $('idx').innerHTML=`<b>Sword index</b> ${own.length}/${S.length} collected<div c
 function toggle(id){const open=$(id).style.display=='block';$('bag').style.display=$('idx').style.display='none';if(id&&!open){$(id).style.display='block';if(document.exitPointerLock)document.exitPointerLock()}}
 $('bagBtn').onclick=e=>{e.target.blur();toggle('bag')};$('idxBtn').onclick=e=>{e.target.blur();toggle('idx')};
 $('bag').onclick=e=>{const b=e.target.closest('[data-i]');if(b){eq=+b.dataset.i;save();ui();weapon()}};
-function drop(cow){let r=Math.random()*100;
-for(let i=realm*6;i<realm*6+6;i++){r-=S[i][cow?4:3];if(r<0){const s=S[i];cnt[i]=(cnt[i]||0)+1;
+function drop(cow,boss){let r=Math.random()*100;
+if(boss&&Math.random()<1/10000){const i=24+realm;cnt[i]=(cnt[i]||0)+1;if(!own.includes(i))own.push(i);if(S[i][1]>S[eq][1]){eq=i;weapon()}
+$('msg').innerHTML=`SECRET WEAPON: ${tag('secret',S[i][0])} (${S[i][1]} dmg)`;return}
+for(let i=realm*6;i<realm*6+6;i++){r-=boss?[0,0,10,40,20,10][i-realm*6]:S[i][cow?4:3];if(r<0){const s=S[i];cnt[i]=(cnt[i]||0)+1;
 if(!own.includes(i)){own.push(i);if(s[1]>S[eq][1]){eq=i;weapon()}$('msg').innerHTML=`New sword: ${tag(s[2],s[0])} (${s[1]} dmg)`}
 else $('msg').innerHTML=`Found another ${tag(s[2],s[0])} (x${cnt[i]})`;return}}
 $('msg').textContent='No sword this time.'}
@@ -262,14 +273,15 @@ function swing(){if(cool>0)return;cool=.45;swingT=DUR;due=true}
 function hit(){due=false;
 const p=P.position,reach=S[eq][5]=='spear'?3.6:2.7;
 for(const a of A){const dx=a.g.position.x-p.x,dz=a.g.position.z-p.z,d=Math.hypot(dx,dz),df=Math.atan2(dx,dz)-face;
-if(d<reach&&(Math.cos(df)>.25||d<1.2)){a.hp-=S[eq][1];a.flash=.15;a.vx=dx/d*4;a.vz=dz/d*4;a.t=.5;
+if(a.g.visible&&d<reach+(a.boss?2:0)&&(Math.cos(df)>.25||d<(a.boss?3:1.2))){a.hp-=S[eq][1];a.flash=.15;a.vx=dx/d*4;a.vz=dz/d*4;a.t=.5;
 const el=document.createElement('div');el.className='pop';el.textContent='-'+S[eq][1];$('wrap').append(el);pops.push({el,v:a.g.position.clone().setY(2.4),t:.7});
 drawBar(a);
-if(a.hp<=0){kills++;drop(a.cow);
+if(a.hp<=0){kills++;drop(a.cow,a.boss);
 // 1 coin for every 5 max health
-const gain=Math.round(a.max/5),tip=document.createElement('div');coins+=gain;
+const gain=Math.round(a.max/(a.boss?10:5)),tip=document.createElement('div');coins+=gain;
 tip.className='pop';tip.style.color='#ffd84a';tip.textContent='+'+gain+' coins';$('wrap').append(tip);pops.push({el:tip,v:a.g.position.clone().setY(3.3),t:1.2});
-respawn(a);save();ui()}}}}
+if(a.boss){bossAt[realm]=Date.now()+60000;a.g.visible=false;$('msg').innerHTML+='. The boss returns in 60 seconds.'}else respawn(a);
+save();ui()}}}}
 const keys={},ptr={};
 onkeydown=e=>{keys[e.code]=1;if(!e.repeat){if(e.code=='KeyE')toggle('bag');if(e.code=='KeyF')toggle('idx');if(e.code=='KeyG')unlock();if(e.code=='Escape')toggle()}
 if(e.code=='Space'){e.preventDefault();swing()}if(e.code.startsWith('Arrow'))e.preventDefault()};
@@ -308,7 +320,8 @@ if(due&&u>=.42)hit();
 torso.rotation.set(s[1],s[0],0);rarm.rotation.set(s[2],0,s[3]);hand.rotation.x=s[4];
 arm.rotation.z=s[6];if(swingT>0){arm.rotation.x=s[5];if(!l){legs[0].rotation.x=s[7];legs[1].rotation.x=s[8]}}
 if(S[eq][2]=='secret')blade.color.setHSL(now/2000%1,1,.55);
-for(const a of A){const q=a.g.position;a.t-=dt;a.flash-=dt;
+for(const a of A){if(a.boss){if(Date.now()<bossAt[realm]){a.g.visible=false;continue}if(!a.g.visible){a.g.visible=true;respawn(a)}}
+const q=a.g.position;a.t-=dt;a.flash-=dt;
 if(a.t<0){a.t=rnd(1,3);const d=rnd(0,6.28),v=Math.random()<.5?0:1.3;a.vx=Math.sin(d)*v;a.vz=Math.cos(d)*v}
 q.x=Math.max(-L,Math.min(L,q.x+a.vx*dt));q.z=Math.max(-L,Math.min(L,q.z+a.vz*dt));
 const moving=a.vx||a.vz;if(moving&&a.flash<0)a.g.rotation.y=Math.atan2(a.vx,a.vz);
