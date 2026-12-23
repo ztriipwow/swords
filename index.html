@@ -20,6 +20,10 @@ button.card{cursor:pointer}
 .check{position:absolute;top:4px;right:6px;color:#5f5;font:bold 20px Verdana;text-shadow:0 1px 2px #000}
 #idxBtn{position:absolute;top:52px;right:8px;cursor:pointer;color:#fff;font:bold 14px Verdana}
 #tpBtn{position:absolute;top:96px;right:8px;cursor:pointer;color:#fff;font:bold 14px Verdana}
+.search{width:100%;box-sizing:border-box;margin-bottom:8px;padding:7px;border:2px solid #8a6a43;border-radius:6px;background:#3b2e21;color:#fff;font:13px Verdana;user-select:text}
+.cell{display:flex;flex-direction:column;gap:4px}.cell .card{flex:1}
+.del{background:#7a1f1f;color:#fff;border:0;border-radius:4px;padding:5px;cursor:pointer;font:12px Verdana}
+.card.blk{outline:3px solid #ff5555}
 #msg{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-weight:bold;text-shadow:0 2px 3px #000;pointer-events:none;padding:0 90px}
 #hit{position:absolute;right:16px;bottom:60px;width:74px;height:74px;border-radius:50%;background:#8a6a43dd;border:3px solid #e8d3a8;color:#fff;font:bold 15px Verdana;display:none}
 @media (pointer:coarse){#hit{display:block}}
@@ -30,8 +34,8 @@ button.card{cursor:pointer}
 <div id="hud" class="panel"></div>
 <button id="idxBtn" class="panel">Index (F)</button>
 <button id="bagBtn" class="panel">Inventory (E)</button>
-<div id="bag" class="panel menu"></div>
-<div id="idx" class="panel menu"></div>
+<div id="bag" class="panel menu"><input id="bagQ" class="search" type="search" placeholder="Search inventory" aria-label="Search inventory"><div id="bagList"></div></div>
+<div id="idx" class="panel menu"><input id="idxQ" class="search" type="search" placeholder="Search index" aria-label="Search index"><div id="idxList"></div></div>
 <div id="forge" class="panel menu"></div>
 <button id="tpBtn" class="panel">Teleport (R)</button>
 <div id="tp" class="panel menu"></div>
@@ -89,12 +93,13 @@ const S=[
 const BOSS=[0,0,12.5,50,25,12.5];
 const base=r=>r<4?r*6:28,secret=r=>r<4?24+r:34;
 const $=id=>document.getElementById(id),T=THREE,rnd=(a,b)=>a+Math.random()*(b-a);
-let own=[0],eq=0,kills=0,cnt={},coins=0,realm=0,open=0,gold=[];
-try{const d=JSON.parse(localStorage.getItem('swordsim'));if(d){own=d.own;eq=d.eq;kills=d.kills;cnt=d.cnt||{};coins=d.coins||0;realm=d.realm||0;open=+d.open||0;gold=d.gold||[]}}catch(e){}
+let own=[0],eq=0,kills=0,cnt={},coins=0,realm=0,open=0,gold=[],block=[],seen=null;
+try{const d=JSON.parse(localStorage.getItem('swordsim'));if(d){own=d.own;eq=d.eq;kills=d.kills;cnt=d.cnt||{};coins=d.coins||0;realm=d.realm||0;open=+d.open||0;gold=d.gold||[];block=d.block||[];seen=d.seen}}catch(e){}
 // drop saved swords that are no longer in the game
 own=own.filter(i=>i<S.length);if(!own.includes(eq))eq=Math.max(...own);
 own.forEach(i=>cnt[i]=cnt[i]??1);
-const save=()=>{try{localStorage.setItem('swordsim',JSON.stringify({own,eq,kills,cnt,coins,realm,open,gold}))}catch(e){}};
+seen=[...new Set([...(seen||[]),...own])];
+const save=()=>{try{localStorage.setItem('swordsim',JSON.stringify({own,eq,kills,cnt,coins,realm,open,gold,block,seen}))}catch(e){}};
 let ren;
 try{ren=new T.WebGLRenderer({antialias:true})}catch(e){$('msg').textContent='3D could not start. Try another browser or turn on hardware acceleration.';throw e}
 ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.shadowMap.enabled=true;$('wrap').prepend(ren.domElement);
@@ -317,20 +322,25 @@ g.rotation.x=-Math.PI/4;s.add(g,new T.HemisphereLight('#fff','#776',1));const l=
 const bb=new T.Box3().setFromObject(g),c=bb.getCenter(new T.Vector3()),e=bb.getSize(new T.Vector3()),k=Math.max(e.y,e.z)*.53;
 const cam=new T.OrthographicCamera(-k,k,k,-k,.1,20);cam.position.set(c.x-6,c.y,c.z);cam.lookAt(c);r.render(s,cam);return r.domElement.toDataURL()});
 r.dispose();r.forceContextLoss();return out})();
-const card=(i,tagName,cls,extra)=>{const s=S[i];return `<${tagName} class="card ${cls}" data-i="${i}" style="border-color:${edge(i)}"><img src="${ICON[i]}" alt="">${tag(s[2],s[0])}<br>${s[1]} dmg<br>${tag(s[2],s[2])}${extra}</${tagName}>`};
+const card=(i,tagName,cls,extra)=>{const s=S[i];return `<${tagName} class="card ${cls}" data-i="${i}" data-q="${(s[0]+' '+s[2]).toLowerCase()}" style="border-color:${edge(i)}"><img src="${ICON[i]}" alt="">${tag(s[2],s[0])}<br>${s[1]} dmg<br>${tag(s[2],s[2])}${extra}</${tagName}>`};
 function ui(){const s=S[eq];$('hud').innerHTML=`${tag(s[2],s[0])}<br>${s[1]} damage, ${tag(s[2],s[2])}<br>Animals slain: ${kills}<br><span style="color:#ffd84a">Coins: ${coins}</span>`;
-$('bag').innerHTML=`<b>Inventory</b> (click a sword to equip it)<div class="grid">${S.map((s,i)=>own.includes(i)?card(i,'button','',`<span class="check" style="color:#fff;font-size:15px">x${cnt[i]+(gold.includes(i)?1:0)}</span>`+(gold.includes(i)?'<br><b style="color:#ffd84a">Gold</b>':'')+(i==eq?'<br>Equipped':'')):'').join('')}</div>`;
+$('bagList').innerHTML=`<b>Inventory</b> (click a sword to equip it)<div class="grid">${S.map((s,i)=>own.includes(i)?'<div class="cell">'+card(i,'button','',`<span class="check" style="color:#fff;font-size:15px">x${cnt[i]+(gold.includes(i)?1:0)}</span>`+(gold.includes(i)?'<br><b style="color:#ffd84a">Gold</b>':'')+(i==eq?'<br>Equipped':''))+`<button class="del" data-del="${i}">Delete</button></div>`:'').join('')}</div>`;
 const ready=own.filter(i=>!gold.includes(i)&&cnt[i]>=3);
 $('forge').innerHTML=`<b>Pyramid upgrades</b> (click a sword to turn 3 copies into 1 gold one)<div class="grid">${ready.map(i=>card(i,'button','',`<br>${cnt[i]} copies`)).join('')}</div>`+(ready.length?'':'<p>You need 3 copies of a sword that is not gold yet.</p>');
 // index: each realm, then who drops what and how often
-const item=(i,pct)=>own.includes(i)?card(i,'div','',`<br><b>${pct}%</b><span class="check">✔</span>`):card(i,'div','no',`<br><b>${pct}%</b>`);
-$('idx').innerHTML=`<b>Sword index</b> ${own.length}/${S.length} collected`+[['Forest','Sheep','Cow'],['Winter','Mountain goat','Yeti'],['Desert','Snake','Mummy'],['Cave','Giant bat','Rock golem'],['Crystal cave','Crystal spider','Crystal dragon']].map(([place,a,b],w)=>{
-const group=(title,rows)=>`<div style="margin-top:10px">${title}</div><div class="grid">${rows.join('')}</div>`,six=[0,1,2,3,4,5].map(j=>base(w)+j);
-return `<h3 style="margin:14px 0 0;border-bottom:2px solid #8a6a43">${place} realm</h3>`+
+const item=(i,pct)=>{const off=block.includes(i);return card(i,'button',(seen.includes(i)?'':'no')+(off?' blk':''),`<br><b>${pct}%</b>`+(seen.includes(i)?'<span class="check">✔</span>':'')+(off?'<br><b style="color:#ff7777">Auto delete</b>':''))};
+$('idxList').innerHTML=`<b>Sword index</b> ${seen.length}/${S.length} collected<br>Click a sword to auto delete new drops of it.`+[['Forest','Sheep','Cow'],['Winter','Mountain goat','Yeti'],['Desert','Snake','Mummy'],['Cave','Giant bat','Rock golem'],['Crystal cave','Crystal spider','Crystal dragon']].map(([place,a,b],w)=>{
+const group=(title,rows)=>`<div class="g"><div style="margin-top:10px">${title}</div><div class="grid">${rows.join('')}</div></div>`,six=[0,1,2,3,4,5].map(j=>base(w)+j);
+return `<section><h3 style="margin:14px 0 0;border-bottom:2px solid #8a6a43">${place} realm</h3>`+
 group(a,six.map(i=>item(i,S[i][3])))+group(b,six.map(i=>item(i,S[i][4])))+
-group(b+' boss',[...six.map((i,j)=>[i,BOSS[j]]).filter(x=>x[1]).map(x=>item(...x)),item(secret(w),0.01)])}).join('')}
+group(b+' boss',[...six.map((i,j)=>[i,BOSS[j]]).filter(x=>x[1]).map(x=>item(...x)),item(secret(w),0.01)])+'</section>'}).join('');filter('bag');filter('idx')}
+// hide swords that do not match the search, and headings left with nothing under them
+function filter(id){const q=$(id+'Q').value.trim().toLowerCase(),list=$(id+'List');
+for(const c of list.querySelectorAll('[data-q]'))(c.closest('.cell')||c).style.display=c.dataset.q.includes(q)?'':'none';
+for(const g of list.querySelectorAll('.g,section'))g.style.display=[...g.querySelectorAll('[data-q]')].some(c=>c.dataset.q.includes(q))?'':'none'}
+$('bagQ').oninput=()=>filter('bag');$('idxQ').oninput=()=>filter('idx')
 // opening one menu closes the other
-function toggle(id){const open=id&&$(id).style.display=='block';$('bag').style.display=$('idx').style.display=$('forge').style.display=$('tp').style.display='none';
+function toggle(id){if(document.activeElement&&document.activeElement.tagName=='INPUT')document.activeElement.blur();const open=id&&$(id).style.display=='block';$('bag').style.display=$('idx').style.display=$('forge').style.display=$('tp').style.display='none';
 if(id=='tp')realms();if(id&&!open){$(id).style.display='block';if(document.exitPointerLock)document.exitPointerLock()}}
 $('bagBtn').onclick=e=>{e.target.blur();toggle('bag')};$('idxBtn').onclick=e=>{e.target.blur();toggle('idx')};
 // teleport: every realm up to the last gate you unlocked
@@ -340,11 +350,19 @@ $('tp').onclick=e=>{const b=e.target.closest('[data-r]');if(!b||b.disabled)retur
 $('forgeBtn').onclick=e=>{e.target.blur();toggle('forge')};
 $('forge').onclick=e=>{const b=e.target.closest('[data-i]');if(!b||!atPyr())return;const i=+b.dataset.i;
 if(gold.includes(i)||cnt[i]<3)return;cnt[i]-=3;gold.push(i);save();ui();if(i==eq)weapon();$('msg').innerHTML=`Upgraded to a gold ${tag(S[i][2],S[i][0])}`};
-$('bag').onclick=e=>{const b=e.target.closest('[data-i]');if(b){eq=+b.dataset.i;save();ui();weapon()}};
+$('idx').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;
+block=block.includes(i)?block.filter(j=>j!=i):[...block,i];save();ui()};
+// delete needs a second click, so one slip does not lose a sword
+function remove(b){const i=+b.dataset.del;if(own.length<2){$('msg').textContent='You need to keep at least one sword.';return}
+if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Delete all copies?';return}
+own=own.filter(j=>j!=i);gold=gold.filter(j=>j!=i);delete cnt[i];
+if(eq==i){eq=own.reduce((x,y)=>S[y][1]>S[x][1]?y:x);weapon()}save();ui()}
+$('bag').onclick=e=>{const d=e.target.closest('[data-del]');if(d)return remove(d);const b=e.target.closest('[data-i]');if(b){eq=+b.dataset.i;save();ui();weapon()}};
+const trash=i=>{if(!block.includes(i))return false;$('msg').innerHTML=`Auto deleted ${tag(S[i][2],S[i][0])}`;return true};
 function drop(cow,boss){let r=Math.random()*100;
-if(boss&&Math.random()<1/10000){const i=secret(realm);cnt[i]=(cnt[i]||0)+1;if(!own.includes(i))own.push(i);if(S[i][1]>S[eq][1]){eq=i;weapon()}
+if(boss&&Math.random()<1/10000){const i=secret(realm);if(trash(i))return;if(!seen.includes(i))seen.push(i);cnt[i]=(cnt[i]||0)+1;if(!own.includes(i))own.push(i);if(S[i][1]>S[eq][1]){eq=i;weapon()}
 $('msg').innerHTML=`SECRET WEAPON: ${tag('secret',S[i][0])} (${S[i][1]} dmg)`;return}
-for(let i=base(realm);i<base(realm)+6;i++){r-=boss?BOSS[i-base(realm)]:S[i][cow?4:3];if(r<0){const s=S[i];cnt[i]=(cnt[i]||0)+1;
+for(let i=base(realm);i<base(realm)+6;i++){r-=boss?BOSS[i-base(realm)]:S[i][cow?4:3];if(r<0){if(trash(i))return;if(!seen.includes(i))seen.push(i);const s=S[i];cnt[i]=(cnt[i]||0)+1;
 if(!own.includes(i)){own.push(i);if(s[1]>S[eq][1]){eq=i;weapon()}$('msg').innerHTML=`New sword: ${tag(s[2],s[0])} (${s[1]} dmg)`}
 else $('msg').innerHTML=`Found another ${tag(s[2],s[0])} (x${cnt[i]})`;return}}
 $('msg').textContent='No sword this time.'}
@@ -364,7 +382,8 @@ tip.className='pop';tip.style.color='#ffd84a';tip.textContent='+'+gain+' coins';
 if(a.boss){bossAt[realm]=Date.now()+2000;a.g.visible=false;$('msg').innerHTML+='. The boss returns in 2 seconds.'}else respawn(a);
 save();ui()}}}}
 const keys={},ptr={};
-onkeydown=e=>{keys[e.code]=1;if(!e.repeat){if(e.code=='KeyE')toggle('bag');if(e.code=='KeyF')toggle('idx');if(e.code=='KeyR'&&!e.ctrlKey&&!e.metaKey)toggle('tp');if(e.code=='KeyG'){if(atPyr())toggle('forge');else unlock()}if(e.code=='Escape')toggle()}
+onkeydown=e=>{if(e.target.tagName=='INPUT'){if(e.code=='Escape'){e.target.blur();toggle()}return}
+keys[e.code]=1;if(!e.repeat){if(e.code=='KeyE')toggle('bag');if(e.code=='KeyF')toggle('idx');if(e.code=='KeyR'&&!e.ctrlKey&&!e.metaKey)toggle('tp');if(e.code=='KeyG'){if(atPyr())toggle('forge');else unlock()}if(e.code=='Escape')toggle()}
 if(e.code=='Space'){e.preventDefault();swing()}if(e.code.startsWith('Arrow'))e.preventDefault()};
 onkeyup=e=>keys[e.code]=0;onblur=()=>{for(const k in keys)keys[k]=0};
 const cv=ren.domElement;
