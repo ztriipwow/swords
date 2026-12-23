@@ -154,9 +154,11 @@ const COST=[350,10000,50000,250000];
 const CRYSTAL={'#4f8a45':'#252a52','#3f7438':'#6fd8e8','#5f6670':'#1b1740','#6d6f6a':'#4b3f86','#f2f6fa':'#9a7cf0'};
 const CAVE={'#4f8a45':'#4a4450','#3f7438':'#6a5a80','#1f5130':'#1f5130','#2b6a3c':'#2b6a3c','#5f6670':'#2f2a36','#6d6f6a':'#57505f','#f2f6fa':'#3d3648'};
 const back=gate.clone();back.rotation.y=Math.PI;back.children[0].visible=false;sc.add(back);
+// only the current realm's scenery stays in the scene
+const load=(g,on)=>{if(on)sc.add(g);else sc.remove(g)};
 function theme(){for(const c in DESERT)mats[c].color.set((realm==1?WINTER[c]:realm==2?DESERT[c]:realm==3?CAVE[c]:realm==4?CRYSTAL[c]:c)||c);
 const sky=['#9fd0e8','#c6d6e6','#f3d9a4','#17111f','#140d38'][realm];sc.background.set(sky);sc.fog.color.set(sky);
-woods.visible=realm<2;cacti.visible=realm==2;pyr.visible=realm==2;cave.visible=realm==3;geode.visible=realm==4;
+load(woods,realm<2);load(cacti,realm==2);load(pyr,realm==2);load(cave,realm==3);load(geode,realm==4);
 if(realm<4)$('gateBtn').textContent=`Unlock gate: ${COST[realm]} coins (G)`}
 // dark tunic, gold belt, steel shoulders, hood with glowing eyes, red cape
 box(P,.8,.9,.45,'#2b3350',0,1.25,0);box(P,.84,.14,.49,'#e0b040',0,.9,0);box(P,.16,.18,.04,'#fff0a0',0,.9,.26);
@@ -305,7 +307,7 @@ const spawnAll=()=>{A=[...Array(26)].map((_,i)=>animal(i>=15));
 const b=animal(true);b.boss=true;b.max=b.hp=[600,7500,25000,110000,600000][realm];drawBar(b);b.g.scale.setScalar(2.2);
 add(b.g,new T.ConeGeometry(.45,.5,5),'#ffd84a',0,b.bar.position.y+.55,0);A.push(b)};spawnAll();
 // gates: forward at the far side, back at the near side
-function travel(dir){A.forEach(a=>sc.remove(a.g));realm+=dir;theme();P.position.set(0,0,-dir*(L-10));face=yaw=yawT=dir>0?0:Math.PI;spawnAll();save();
+function travel(dir){A.forEach(a=>{sc.remove(a.g);a.g.traverse(o=>{if(o.geometry&&!o.isSprite)o.geometry.dispose()});a.body.dispose();a.bar.material.map.dispose();a.bar.material.dispose()});realm+=dir;theme();P.position.set(0,0,-dir*(L-10));face=yaw=yawT=dir>0?0:Math.PI;spawnAll();save();
 $('msg').textContent=['Back in the forest.','Winter realm: hunt mountain goats and yetis.','Desert realm: hunt snakes and mummies.','Cave realm: hunt giant bats and rock golems.','Crystal cave realm: hunt crystal spiders and crystal dragons.'][realm]}
 function unlock(){if(realm>3||open>realm||Math.hypot(P.position.x,P.position.z-L)>8)return;
 if(coins<COST[realm]){$('msg').textContent=`The gate needs ${COST[realm]} coins. You have ${coins}.`;return}
@@ -324,12 +326,12 @@ const cam=new T.OrthographicCamera(-k,k,k,-k,.1,20);cam.position.set(c.x-6,c.y,c
 r.dispose();r.forceContextLoss();return out})();
 const card=(i,tagName,cls,extra)=>{const s=S[i];return `<${tagName} class="card ${cls}" data-i="${i}" data-q="${(s[0]+' '+s[2]).toLowerCase()}" style="border-color:${edge(i)}"><img src="${ICON[i]}" alt="">${tag(s[2],s[0])}<br>${s[1]} dmg<br>${tag(s[2],s[2])}${extra}</${tagName}>`};
 function ui(){const s=S[eq];$('hud').innerHTML=`${tag(s[2],s[0])}<br>${s[1]} damage, ${tag(s[2],s[2])}<br>Animals slain: ${kills}<br><span style="color:#ffd84a">Coins: ${coins}</span>`;
-$('bagList').innerHTML=`<b>Inventory</b> (click a sword to equip it)<div class="grid">${S.map((s,i)=>own.includes(i)?'<div class="cell">'+card(i,'button','',`<span class="check" style="color:#fff;font-size:15px">x${cnt[i]+(gold.includes(i)?1:0)}</span>`+(gold.includes(i)?'<br><b style="color:#ffd84a">Gold</b>':'')+(i==eq?'<br>Equipped':''))+`<button class="del" data-del="${i}">Delete</button></div>`:'').join('')}</div>`;
+if($('bag').style.display=='block')$('bagList').innerHTML=`<b>Inventory</b> (click a sword to equip it)<div class="grid">${S.map((s,i)=>own.includes(i)?'<div class="cell">'+card(i,'button','',`<span class="check" style="color:#fff;font-size:15px">x${cnt[i]+(gold.includes(i)?1:0)}</span>`+(gold.includes(i)?'<br><b style="color:#ffd84a">Gold</b>':'')+(i==eq?'<br>Equipped':''))+`<button class="del" data-del="${i}">Delete</button></div>`:'').join('')}</div>`;
 const ready=own.filter(i=>!gold.includes(i)&&cnt[i]>=3);
-$('forge').innerHTML=`<b>Pyramid upgrades</b> (click a sword to turn 3 copies into 1 gold one)<div class="grid">${ready.map(i=>card(i,'button','',`<br>${cnt[i]} copies`)).join('')}</div>`+(ready.length?'':'<p>You need 3 copies of a sword that is not gold yet.</p>');
+if($('forge').style.display=='block')$('forge').innerHTML=`<b>Pyramid upgrades</b> (click a sword to turn 3 copies into 1 gold one)<div class="grid">${ready.map(i=>card(i,'button','',`<br>${cnt[i]} copies`)).join('')}</div>`+(ready.length?'':'<p>You need 3 copies of a sword that is not gold yet.</p>');
 // index: each realm, then who drops what and how often
 const item=(i,pct)=>{const off=block.includes(i);return card(i,'button',(seen.includes(i)?'':'no')+(off?' blk':''),`<br><b>${pct}%</b>`+(seen.includes(i)?'<span class="check">✔</span>':'')+(off?'<br><b style="color:#ff7777">Auto delete</b>':''))};
-$('idxList').innerHTML=`<b>Sword index</b> ${seen.length}/${S.length} collected<br>Click a sword to auto delete new drops of it.`+[['Forest','Sheep','Cow'],['Winter','Mountain goat','Yeti'],['Desert','Snake','Mummy'],['Cave','Giant bat','Rock golem'],['Crystal cave','Crystal spider','Crystal dragon']].map(([place,a,b],w)=>{
+if($('idx').style.display=='block')$('idxList').innerHTML=`<b>Sword index</b> ${seen.length}/${S.length} collected<br>Click a sword to auto delete new drops of it.`+[['Forest','Sheep','Cow'],['Winter','Mountain goat','Yeti'],['Desert','Snake','Mummy'],['Cave','Giant bat','Rock golem'],['Crystal cave','Crystal spider','Crystal dragon']].map(([place,a,b],w)=>{
 const group=(title,rows)=>`<div class="g"><div style="margin-top:10px">${title}</div><div class="grid">${rows.join('')}</div></div>`,six=[0,1,2,3,4,5].map(j=>base(w)+j);
 return `<section><h3 style="margin:14px 0 0;border-bottom:2px solid #8a6a43">${place} realm</h3>`+
 group(a,six.map(i=>item(i,S[i][3])))+group(b,six.map(i=>item(i,S[i][4])))+
@@ -343,7 +345,7 @@ function admin(){S.forEach((w,i)=>{if(!own.includes(i)){own.push(i);cnt[i]=1}if(
 eq=own.reduce((x,y)=>S[y][1]>S[x][1]?y:x);weapon();$('idxQ').value='';save();ui();$('msg').textContent='Admin power: every weapon unlocked.'}
 // opening one menu closes the other
 function toggle(id){if(document.activeElement&&document.activeElement.tagName=='INPUT')document.activeElement.blur();const open=id&&$(id).style.display=='block';$('bag').style.display=$('idx').style.display=$('forge').style.display=$('tp').style.display='none';
-if(id=='tp')realms();if(id&&!open){$(id).style.display='block';if(document.exitPointerLock)document.exitPointerLock()}}
+if(id=='tp')realms();if(id&&!open){$(id).style.display='block';ui();if(document.exitPointerLock)document.exitPointerLock()}}
 $('bagBtn').onclick=e=>{e.target.blur();toggle('bag')};$('idxBtn').onclick=e=>{e.target.blur();toggle('idx')};
 // teleport: every realm up to the last gate you unlocked
 function realms(){$('tp').innerHTML=`<b>Teleport</b><div class="grid">${['Forest','Winter','Desert','Cave','Crystal cave'].slice(0,Math.max(open,realm)+1).map((n,i)=>`<button class="card" data-r="${i}" style="border-color:#8a6a43;padding:14px 6px" ${i==realm?'disabled':''}>${n}${i==realm?'<br>You are here':''}</button>`).join('')}</div>`}
