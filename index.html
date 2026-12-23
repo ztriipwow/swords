@@ -19,6 +19,7 @@ button.card{cursor:pointer}
 .card.no{filter:grayscale(1);opacity:.4}
 .check{position:absolute;top:4px;right:6px;color:#5f5;font:bold 20px Verdana;text-shadow:0 1px 2px #000}
 #idxBtn{position:absolute;top:52px;right:8px;cursor:pointer;color:#fff;font:bold 14px Verdana}
+#tpBtn{position:absolute;top:96px;right:8px;cursor:pointer;color:#fff;font:bold 14px Verdana}
 #msg{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-weight:bold;text-shadow:0 2px 3px #000;pointer-events:none;padding:0 90px}
 #hit{position:absolute;right:16px;bottom:60px;width:74px;height:74px;border-radius:50%;background:#8a6a43dd;border:3px solid #e8d3a8;color:#fff;font:bold 15px Verdana;display:none}
 @media (pointer:coarse){#hit{display:block}}
@@ -32,8 +33,10 @@ button.card{cursor:pointer}
 <div id="bag" class="panel menu"></div>
 <div id="idx" class="panel menu"></div>
 <div id="forge" class="panel menu"></div>
+<button id="tpBtn" class="panel">Teleport (R)</button>
+<div id="tp" class="panel menu"></div>
 <button id="forgeBtn" class="panel" style="display:none;bottom:150px;left:50%;transform:translateX(-50%);color:#ffd84a;cursor:pointer;white-space:nowrap">Upgrade swords (G)</button>
-<div id="msg">Click to grab the mouse (Esc frees it). WASD to move, click or Space to swing. E: inventory, F: index.</div>
+<div id="msg">Click to grab the mouse (Esc frees it). WASD to move, click or Space to swing. E: inventory, F: index, R: teleport.</div>
 <button id="hit">Swing</button>
 <button id="gateBtn" class="panel" style="display:none;bottom:150px;left:50%;transform:translateX(-50%);color:#ffd84a;cursor:pointer;white-space:nowrap">Unlock gate: 350 coins (G)</button>
 </div>
@@ -327,8 +330,13 @@ return `<h3 style="margin:14px 0 0;border-bottom:2px solid #8a6a43">${place} rea
 group(a,six.map(i=>item(i,S[i][3])))+group(b,six.map(i=>item(i,S[i][4])))+
 group(b+' boss',[...six.map((i,j)=>[i,BOSS[j]]).filter(x=>x[1]).map(x=>item(...x)),item(secret(w),0.01)])}).join('')}
 // opening one menu closes the other
-function toggle(id){const open=$(id).style.display=='block';$('bag').style.display=$('idx').style.display=$('forge').style.display='none';if(id&&!open){$(id).style.display='block';if(document.exitPointerLock)document.exitPointerLock()}}
+function toggle(id){const open=$(id).style.display=='block';$('bag').style.display=$('idx').style.display=$('forge').style.display=$('tp').style.display='none';
+if(id=='tp')realms();if(id&&!open){$(id).style.display='block';if(document.exitPointerLock)document.exitPointerLock()}}
 $('bagBtn').onclick=e=>{e.target.blur();toggle('bag')};$('idxBtn').onclick=e=>{e.target.blur();toggle('idx')};
+// teleport: every realm up to the last gate you unlocked
+function realms(){$('tp').innerHTML=`<b>Teleport</b><div class="grid">${['Forest','Winter','Desert','Cave','Crystal cave'].slice(0,Math.max(open,realm)+1).map((n,i)=>`<button class="card" data-r="${i}" style="border-color:#8a6a43;padding:14px 6px" ${i==realm?'disabled':''}>${n}${i==realm?'<br>You are here':''}</button>`).join('')}</div>`}
+$('tpBtn').onclick=e=>{e.target.blur();toggle('tp')};
+$('tp').onclick=e=>{const b=e.target.closest('[data-r]');if(!b||b.disabled)return;toggle();realm=+b.dataset.r-1;travel(1)};
 $('forgeBtn').onclick=e=>{e.target.blur();toggle('forge')};
 $('forge').onclick=e=>{const b=e.target.closest('[data-i]');if(!b||!atPyr())return;const i=+b.dataset.i;
 if(gold.includes(i)||cnt[i]<3)return;cnt[i]-=3;gold.push(i);save();ui();if(i==eq)weapon();$('msg').innerHTML=`Upgraded to a gold ${tag(S[i][2],S[i][0])}`};
@@ -356,7 +364,7 @@ tip.className='pop';tip.style.color='#ffd84a';tip.textContent='+'+gain+' coins';
 if(a.boss){bossAt[realm]=Date.now()+2000;a.g.visible=false;$('msg').innerHTML+='. The boss returns in 2 seconds.'}else respawn(a);
 save();ui()}}}}
 const keys={},ptr={};
-onkeydown=e=>{keys[e.code]=1;if(!e.repeat){if(e.code=='KeyE')toggle('bag');if(e.code=='KeyF')toggle('idx');if(e.code=='KeyG'){if(atPyr())toggle('forge');else unlock()}if(e.code=='Escape')toggle()}
+onkeydown=e=>{keys[e.code]=1;if(!e.repeat){if(e.code=='KeyE')toggle('bag');if(e.code=='KeyF')toggle('idx');if(e.code=='KeyR'&&!e.ctrlKey&&!e.metaKey)toggle('tp');if(e.code=='KeyG'){if(atPyr())toggle('forge');else unlock()}if(e.code=='Escape')toggle()}
 if(e.code=='Space'){e.preventDefault();swing()}if(e.code.startsWith('Arrow'))e.preventDefault()};
 onkeyup=e=>keys[e.code]=0;onblur=()=>{for(const k in keys)keys[k]=0};
 const cv=ren.domElement;
