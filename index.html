@@ -155,6 +155,7 @@ let blade;
 function build(i,h,blade){const[,,rar,,,t,col]=S[i];
 const shade=k=>'#'+new T.Color(col).multiplyScalar(k).getHexString(),dark=shade(.65),light='#'+new T.Color(col).lerp(new T.Color('#fff'),.55).getHexString(),gem=rar=='secret'?'#ffffff':R[rar];
 const b=(w,ht,d,c,y,z,x=0)=>box(h,w,ht,d,c,x,y,z);
+if(rar=='secret')adorn(i,h);
 const tip=(r,len,z,c=blade,y=0,flat=.4)=>{const m=add(h,new T.ConeGeometry(r,len,4),c,0,y,z);m.rotation.x=Math.PI/2;m.scale.x=flat;return m};
 const ball=(r,c,y,z,x=0)=>add(h,new T.IcosahedronGeometry(r),c,x,y,z);
 const grip=(z,len,c)=>{b(.1,.1,len,c,0,z);for(let k=z-len/2+.05;k<z+len/2;k+=.11)b(.13,.13,.035,'#2a1a10',0,k)};
@@ -172,6 +173,24 @@ for(const z of[1.55,1.62,1.69])b(.14,.14,.045,'#c9b28a',0,z);for(const y of[-.14
 for(const y of[-.14,.14])b(.05,.1,.16,dark,y,1.78);tip(.2,.6,2.02);b(.09,.035,.45,light,0,1.95);ball(.06,gem,0,1.72,0).scale.x=1.8}
 if(t=='mace'){b(.11,.11,1.25,'#33486b',0,.45);grip(.03,.4,'#22314d');ball(.09,gem,0,-.21);for(const z of[.82,.98])b(.18,.18,.06,dark,0,z);ball(.36,blade,0,1.3);
 for(const[x,y,z]of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1]]){const m=add(h,new T.ConeGeometry(.11,.3,5),light,x*.42,y*.42,1.3+z*.42);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(x,y,z))}}}
+// extra parts that only the secret weapons get: aura, winged guard, spinning rings, orbiting motes
+function adorn(i,h){const col=S[i][6],w=i-24;
+const lit=(o,op=1)=>new T.MeshBasicMaterial({color:o,transparent:op<1,opacity:op,blending:op<1?T.AdditiveBlending:T.NormalBlending,depthWrite:op>=1});
+const aura=add(h,new T.SphereGeometry(1,10,8),lit(col,.22),0,0,1.25);aura.scale.set(.2,.36,1.1);aura.userData.aura=true;aura.castShadow=false;
+add(h,new T.BoxGeometry(.09,.04,1.1),lit('#ffffff'),0,0,1);
+for(const d of[-1,1]){const wing=add(h,new T.ConeGeometry(.12,.75,4),col,0,d*.42,.48);wing.rotation.x=d*.85;wing.scale.x=.4;
+add(h,new T.OctahedronGeometry(.1),lit('#ffffff'),0,d*.68,.72)}
+for(const[z,r,speed]of[[.34,.24,1.5],[1.5,.33,-1]])add(h,new T.TorusGeometry(r,.022,6,6),lit(col),0,0,z).userData.ring=speed;
+// leaves, ice shards, sand grains or void crystals
+const shape=[new T.BoxGeometry(.16,.02,.09),new T.OctahedronGeometry(.07),new T.BoxGeometry(.07,.07,.07),new T.TetrahedronGeometry(.11)][w];
+if(w==1)shape.scale(.6,.6,2);
+for(let j=0;j<7;j++)add(h,shape,lit(j%2?col:'#ffffff'),0,0,0).userData.mote=j;
+shimmer(h,0)}
+function shimmer(h,t){for(const o of h.children){const u=o.userData;
+if(u.mote!==undefined){const a=t*1.6+u.mote*.9,f=(u.mote/7+t*.12)%1,r=.2+Math.sin(f*Math.PI)*.18;
+o.position.set(Math.cos(a)*r,Math.sin(a)*r,.3+f*1.7);o.rotation.set(a,a*.7,0);o.scale.setScalar(.4+Math.sin(f*Math.PI)*.6)}
+if(u.ring)o.rotation.z=t*u.ring;
+if(u.aura)o.material.opacity=.2+Math.sin(t*2.5)*.08}}
 function weapon(){for(const h of[hand,off])while(h.children.length)h.remove(h.children[0]);
 blade=new T.MeshLambertMaterial({color:S[eq][6]});build(eq,hand,blade);if(S[eq][5]=='dual')build(eq,off,blade)}
 function animal(cow){if(realm==1)return beast(cow);if(realm==2)return dune(cow);if(realm==3)return den(cow);
@@ -325,7 +344,7 @@ const u=swingT>0?1-swingT/DUR:1,s=pose(u);
 if(due&&u>=.42)hit();
 torso.rotation.set(s[1],s[0],0);rarm.rotation.set(s[2],0,s[3]);hand.rotation.x=s[4];
 arm.rotation.z=s[6];if(swingT>0){arm.rotation.x=s[5];if(!l){legs[0].rotation.x=s[7];legs[1].rotation.x=s[8]}}
-if(S[eq][2]=='secret')blade.color.setHSL(now/2000%1,1,.55);
+if(S[eq][2]=='secret'){blade.emissive.copy(blade.color).multiplyScalar(.35+Math.sin(now/400)*.2);shimmer(hand,now/1000)}
 for(const a of A){if(a.boss){if(Date.now()<bossAt[realm]){a.g.visible=false;continue}if(!a.g.visible){a.g.visible=true;respawn(a)}}
 const q=a.g.position;a.t-=dt;a.flash-=dt;
 if(a.t<0){a.t=rnd(1,3);const d=rnd(0,6.28),v=Math.random()<.5?0:1.3;a.vx=Math.sin(d)*v;a.vz=Math.cos(d)*v}
