@@ -66,7 +66,7 @@ const S=[
 ['Crystal Spear',4500,'epic',15,20,'spear','#7ff0ff'],
 ['Obsidian Mace',5800,'epic',5,15,'mace','#4a3570'],
 ['Amethyst Blade',7500,'legendary',3,10,'sword','#b36bff'],
-['Dual Shadow Daggers',10000,'mythic',2,5,'dual','#ff5fd0']];
+['Dual Shadow Daggers',10000,'legendary',2,5,'dual','#ff5fd0']];
 const $=id=>document.getElementById(id),T=THREE,rnd=(a,b)=>a+Math.random()*(b-a);
 let own=[0],eq=0,kills=0,cnt={},coins=0,realm=0,open=0;
 try{const d=JSON.parse(localStorage.getItem('swordsim'));if(d){own=d.own;eq=d.eq;kills=d.kills;cnt=d.cnt||{};coins=d.coins||0;realm=d.realm||0;open=+d.open||0}}catch(e){}
