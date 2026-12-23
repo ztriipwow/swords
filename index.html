@@ -255,7 +255,13 @@ r.dispose();r.forceContextLoss();return out})();
 const card=(i,tagName,cls,extra)=>{const s=S[i];return `<${tagName} class="card ${cls}" data-i="${i}" style="border-color:${edge(i)}"><img src="${ICON[i]}" alt="">${tag(s[2],s[0])}<br>${s[1]} dmg<br>${tag(s[2],s[2])}${extra}</${tagName}>`};
 function ui(){const s=S[eq];$('hud').innerHTML=`${tag(s[2],s[0])}<br>${s[1]} damage, ${tag(s[2],s[2])}<br>Animals slain: ${kills}<br><span style="color:#ffd84a">Coins: ${coins}</span>`;
 $('bag').innerHTML=`<b>Inventory</b> (click a sword to equip it)<div class="grid">${S.map((s,i)=>own.includes(i)?card(i,'button','',`<span class="check" style="color:#fff;font-size:15px">x${cnt[i]}</span>`+(i==eq?'<br>Equipped':'')):'').join('')}</div>`;
-$('idx').innerHTML=`<b>Sword index</b> ${own.length}/${S.length} collected<div class="grid">${S.map((s,i)=>own.includes(i)?card(i,'div','','<span class="check">✔</span>'):card(i,'div','no','')).join('')}</div>`}
+// index: each realm, then who drops what and how often
+const item=(i,pct)=>own.includes(i)?card(i,'div','',`<br><b>${pct}%</b><span class="check">✔</span>`):card(i,'div','no',`<br><b>${pct}%</b>`);
+$('idx').innerHTML=`<b>Sword index</b> ${own.length}/${S.length} collected`+[['Forest','Sheep','Cow'],['Winter','Mountain goat','Yeti'],['Desert','Snake','Mummy'],['Cave','Giant bat','Rock golem']].map(([place,a,b],w)=>{
+const group=(title,rows)=>`<div style="margin-top:10px">${title}</div><div class="grid">${rows.join('')}</div>`,six=[0,1,2,3,4,5].map(j=>w*6+j);
+return `<h3 style="margin:14px 0 0;border-bottom:2px solid #8a6a43">${place} realm</h3>`+
+group(a,six.map(i=>item(i,S[i][3])))+group(b,six.map(i=>item(i,S[i][4])))+
+group(b+' boss',[...six.map((i,j)=>[i,[0,0,10,40,20,10][j]]).filter(x=>x[1]).map(x=>item(...x)),item(24+w,0.01)])}).join('')}
 // opening one menu closes the other
 function toggle(id){const open=$(id).style.display=='block';$('bag').style.display=$('idx').style.display='none';if(id&&!open){$(id).style.display='block';if(document.exitPointerLock)document.exitPointerLock()}}
 $('bagBtn').onclick=e=>{e.target.blur();toggle('bag')};$('idxBtn').onclick=e=>{e.target.blur();toggle('idx')};
@@ -280,7 +286,7 @@ if(a.hp<=0){kills++;drop(a.cow,a.boss);
 // 1 coin for every 5 max health
 const gain=Math.round(a.max/(a.boss?10:5)),tip=document.createElement('div');coins+=gain;
 tip.className='pop';tip.style.color='#ffd84a';tip.textContent='+'+gain+' coins';$('wrap').append(tip);pops.push({el:tip,v:a.g.position.clone().setY(3.3),t:1.2});
-if(a.boss){bossAt[realm]=Date.now()+60000;a.g.visible=false;$('msg').innerHTML+='. The boss returns in 60 seconds.'}else respawn(a);
+if(a.boss){bossAt[realm]=Date.now()+2000;a.g.visible=false;$('msg').innerHTML+='. The boss returns in 2 seconds.'}else respawn(a);
 save();ui()}}}}
 const keys={},ptr={};
 onkeydown=e=>{keys[e.code]=1;if(!e.repeat){if(e.code=='KeyE')toggle('bag');if(e.code=='KeyF')toggle('idx');if(e.code=='KeyG')unlock();if(e.code=='Escape')toggle()}
